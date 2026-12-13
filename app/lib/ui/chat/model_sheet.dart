@@ -595,6 +595,15 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             SheetTitleBar(catalog == null ? l10n.viewModelSelect : readListHeading(l10n.viewModelSelect, view.status)),
+<<<<<<< HEAD
+=======
+            if (active && catalog != null && !view.readOnly && officialCatalogUnavailable(catalog))
+              TextButton.icon(
+                onPressed: () => ref.invalidate(modelCatalogProvider),
+                icon: const Icon(AppIcons.retry),
+                label: Text('OpenAI · ${l10n.engineSubscriptionModelsFailed} · ${l10n.commonRetry}'),
+              ),
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
             body,
             if (picking && widget.confirmSelection && !isValidModelSelection(catalog, _selection))
               Padding(

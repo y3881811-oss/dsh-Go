@@ -3,6 +3,12 @@
 // session projection `timeline` carries the view; this reads it and measures
 // progress the way the plugin's own bar does (`src/tasks.ts` measureAll).
 
+<<<<<<< HEAD
+=======
+import 'dart:convert';
+import 'dart:math' show max;
+
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
 import 'package:dsh_client/dsh_client.dart' show DshProtocolException, TimelineAnnotation;
 
 Map<String, Object?>? _map(Object? v) => v is Map ? v.cast<String, Object?>() : null;
@@ -13,6 +19,53 @@ int? _int(Object? v) => v is num && v.isFinite ? v.round() : null;
 /// `pending`, `active`, `paused`, `blocked`, `done` or `retired`.
 typedef TimelineStatus = String;
 
+<<<<<<< HEAD
+=======
+double? _fraction(Object? v) => v is num && v.isFinite ? v.toDouble().clamp(0.0, 1.0) : null;
+
+/// One saved change to a task: what it looked like after the edit, and its
+/// completion before it (null for the task's first record).
+class TimelineRevision {
+  const TimelineRevision({
+    required this.at,
+    required this.status,
+    required this.progress,
+    this.previousProgress,
+    this.title = '',
+    this.note = '',
+    this.details = '',
+    this.priority,
+  });
+
+  static TimelineRevision? fromJson(Object? value) {
+    final json = _map(value);
+    final at = _int(json?['at']);
+    if (json == null || at == null || at <= 0) return null;
+    return TimelineRevision(
+      at: at,
+      status: _str(json['status']) ?? 'pending',
+      progress: _fraction(json['progress']) ?? 0,
+      previousProgress: _fraction(json['previousProgress']),
+      title: _str(json['title']) ?? '',
+      note: _str(json['note']) ?? '',
+      details: _str(json['details']) ?? '',
+      priority: _str(json['priority']),
+    );
+  }
+
+  final int at;
+  final TimelineStatus status;
+  final double progress;
+  final double? previousProgress;
+  final String title;
+  final String note;
+
+  /// A preview of the details, only when they changed in this edit.
+  final String details;
+  final String? priority;
+}
+
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
 class TimelineTask {
   const TimelineTask({
     required this.id,
@@ -27,6 +80,12 @@ class TimelineTask {
     this.details = '',
     this.priority,
     this.updatedAt = 0,
+<<<<<<< HEAD
+=======
+    this.createdAt = 0,
+    this.parallel = false,
+    this.history = const [],
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
   });
 
   static TimelineTask? fromJson(Object? value) {
@@ -51,6 +110,12 @@ class TimelineTask {
       details: _str(json['details']) ?? '',
       priority: _str(json['priority']),
       updatedAt: _int(json['updatedAt']) ?? 0,
+<<<<<<< HEAD
+=======
+      createdAt: _int(json['createdAt']) ?? 0,
+      parallel: json['mode'] == 'parallel',
+      history: [...?_list(json['history'])?.map(TimelineRevision.fromJson).nonNulls],
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
     );
   }
 
@@ -72,10 +137,30 @@ class TimelineTask {
   /// `P0`…`P3`, or null.
   final String? priority;
   final int updatedAt;
+<<<<<<< HEAD
 }
 
 class TimelineTree {
   const TimelineTree({required this.id, required this.title, required this.tasks, this.description = ''});
+=======
+  final int createdAt;
+
+  /// A group whose subtasks run side by side rather than one after another.
+  final bool parallel;
+
+  /// Every saved change, oldest first.
+  final List<TimelineRevision> history;
+}
+
+class TimelineTree {
+  const TimelineTree({
+    required this.id,
+    required this.title,
+    required this.tasks,
+    this.description = '',
+    this.createdAt = 0,
+  });
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
 
   static TimelineTree? fromJson(Object? value) {
     final json = _map(value);
@@ -86,6 +171,10 @@ class TimelineTree {
       id: id,
       title: title,
       description: _str(json['description']) ?? '',
+<<<<<<< HEAD
+=======
+      createdAt: _int(json['createdAt']) ?? 0,
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
       tasks: [...?_list(json['tasks'])?.map(TimelineTask.fromJson).nonNulls],
     );
   }
@@ -93,8 +182,36 @@ class TimelineTree {
   final String id;
   final String title;
   final String description;
+<<<<<<< HEAD
   final List<TimelineTask> tasks;
 
+=======
+  final int createdAt;
+  final List<TimelineTask> tasks;
+
+  TimelineTask? task(String id) {
+    for (final task in tasks) {
+      if (task.id == id) return task;
+    }
+    return null;
+  }
+
+  /// Whether [id] has subtasks still in the plan.
+  bool isGroup(String id) => tasks.any((t) => t.parent == id && t.status != 'retired');
+
+  /// The groups above [task], outermost first.
+  List<TimelineTask> pathTo(TimelineTask task) {
+    final path = <TimelineTask>[];
+    final seen = {task.id};
+    var parent = task.parent == null ? null : this.task(task.parent!);
+    while (parent != null && seen.add(parent.id)) {
+      path.insert(0, parent);
+      parent = parent.parent == null ? null : this.task(parent.parent!);
+    }
+    return path;
+  }
+
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
   /// Children in the plan's order; the virtual root is null.
   List<TimelineTask> childrenOf(String? parent) => [
     for (final task in tasks)
@@ -126,6 +243,15 @@ class TimelineReport {
     required this.progress,
     this.uncertainties = const [],
     this.userActions = const [],
+<<<<<<< HEAD
+=======
+    this.children = const [],
+    this.quiet = false,
+    this.toolCount = 0,
+    this.workMs,
+    this.ranges = const [],
+    this.policy = '',
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
   });
 
   static TimelineReport? fromJson(Object? value) {
@@ -136,7 +262,16 @@ class TimelineReport {
     final end = _int(json?['end']);
     final summary = _map(json?['summary']);
     if (json == null || id == null || level == null || start == null || end == null || summary == null) return null;
+<<<<<<< HEAD
     List<String> lines(String key) => [...?_list(summary[key])?.map(_str).nonNulls];
+=======
+    List<String> lines(String key) => [...?_list(summary[key])?.map(_str).nonNulls.where((s) => s.trim().isNotEmpty)];
+    final workMs = _int(json['workMs']);
+    final ranges = [
+      for (final pair in _list(json['ranges']) ?? const <Object?>[])
+        if (_list(pair) case [final num from, final num to] when to > from) (from.round(), to.round()),
+    ];
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
     return TimelineReport(
       id: id,
       level: level,
@@ -145,6 +280,17 @@ class TimelineReport {
       progress: lines('progress'),
       uncertainties: lines('uncertainties'),
       userActions: lines('userActions'),
+<<<<<<< HEAD
+=======
+      children: [...?_list(json['children'])?.map(_str).nonNulls],
+      // The host says no-activity when no tool ran; turns without tools
+      // are still work.
+      quiet: json['source'] == 'no-activity' && (workMs ?? 0) <= 0 && ranges.isEmpty,
+      toolCount: _int(json['toolCount']) ?? 0,
+      workMs: workMs,
+      ranges: ranges,
+      policy: _str(json['policy']) ?? '',
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
     );
   }
 
@@ -158,10 +304,72 @@ class TimelineReport {
   final List<String> progress;
   final List<String> uncertainties;
   final List<String> userActions;
+<<<<<<< HEAD
 }
 
 class TimelineView {
   const TimelineView({required this.trees, required this.reports, this.annotations = const [], this.activeTreeId});
+=======
+
+  /// The reports one level down that this one sums up.
+  final List<String> children;
+
+  /// Written for a period with no work in it (`source: no-activity`).
+  final bool quiet;
+
+  /// Tool calls the period covered.
+  final int toolCount;
+
+  /// Time the agent actually worked in the period, when the Host knew.
+  final int? workMs;
+
+  /// The turns inside the period, as start and end times.
+  final List<(int, int)> ranges;
+
+  /// The cadence the report was written under, as the plugin saved it.
+  final String policy;
+
+  /// When the work it covers actually happened: the latest stretch of turns
+  /// ([burst]), else the whole period, which can run over days of idling.
+  ({int start, int end, bool burst}) get window {
+    if (ranges.isEmpty) return (start: start, end: end, burst: false);
+    final latest = ranges.reduce((a, b) => b.$2 > a.$2 ? b : a);
+    return (start: latest.$1, end: latest.$2, burst: true);
+  }
+
+  /// The nominal length of its period from the saved cadence (the plugin's
+  /// savedPeriod), else null.
+  int? get periodMs {
+    try {
+      final values = jsonDecode(policy);
+      if (values is! List || level < 0 || level >= values.length) return null;
+      var period = 0;
+      for (final (i, value) in values.take(level + 1).indexed) {
+        if (value is! num || !value.isFinite || value <= 0) return null;
+        period = i == 0 ? value.round() : (period * value).round();
+      }
+      return period;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// How long the agent worked: the saved figure, else the window's length.
+  int get workedMs {
+    final w = window;
+    return workMs ?? max(0, w.end - w.start);
+  }
+}
+
+class TimelineView {
+  const TimelineView({
+    required this.trees,
+    required this.reports,
+    this.annotations = const [],
+    this.activeTreeId,
+    this.error,
+  });
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
 
   /// Null when the session has no Timeline (the plugin is off, or an older host).
   static TimelineView? fromJson(Object? value) {
@@ -172,6 +380,10 @@ class TimelineView {
       reports: [...?_list(json['reports'])?.map(TimelineReport.fromJson).nonNulls],
       annotations: [...?_list(json['annotations'])?.map(_annotation).nonNulls],
       activeTreeId: _str(json['activeTreeId']),
+<<<<<<< HEAD
+=======
+      error: _str(json['error']),
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
     );
   }
 
@@ -183,12 +395,41 @@ class TimelineView {
   final List<TimelineAnnotation> annotations;
   final String? activeTreeId;
 
+<<<<<<< HEAD
+=======
+  /// Why the latest report could not be written, until the next one is.
+  final String? error;
+
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
   /// The notes on one tree (with [task] null) or one task of it.
   List<TimelineAnnotation> notesOn(String tree, [String? task]) => [
     for (final note in annotations)
       if (note.target.treeId == tree && note.target.taskId == task) note,
   ];
 
+<<<<<<< HEAD
+=======
+  /// The notes on one report.
+  List<TimelineAnnotation> notesOnReport(String report) => [
+    for (final note in annotations)
+      if (note.target.kind == 'report' && note.target.reportId == report) note,
+  ];
+
+  TimelineTree? tree(String id) {
+    for (final tree in trees) {
+      if (tree.id == id) return tree;
+    }
+    return null;
+  }
+
+  TimelineReport? report(String id) {
+    for (final report in reports) {
+      if (report.id == id) return report;
+    }
+    return null;
+  }
+
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
   /// The tree the bar shows: the active one, else the newest.
   TimelineTree? get shown {
     for (final tree in trees) {

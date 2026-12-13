@@ -5,7 +5,13 @@
 // spread deck's top card folds it again (remembered). Swiped up or down, the folded deck brings another card
 // to the front.
 
+<<<<<<< HEAD
 import 'package:flutter/foundation.dart' show listEquals;
+=======
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show listEquals, precisionErrorTolerance;
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -283,7 +289,11 @@ class _DockStackLayout extends MultiChildRenderObjectWidget {
   }
 }
 
+<<<<<<< HEAD
 class DockStackParentData extends ContainerBoxParentData<RenderBox> {
+=======
+class DockStackParentData extends DockCardParentData {
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
   /// Uniform scale about the card's top centre.
   double scale = 1;
   double opacity = 1;
@@ -456,7 +466,13 @@ class RenderDockStack extends RenderBox
           ..scale = 1
           ..opacity = 1
           ..clipHeight = null
+<<<<<<< HEAD
           ..depth = null;
+=======
+          ..depth = null
+          ..peekHeight = null
+          ..cover = null;
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
         continue;
       }
       final clip = mix(mix(pa.clip, pb.clip, f), height(i), t);
@@ -466,18 +482,31 @@ class RenderDockStack extends RenderBox
         ..opacity = mix(mix(pa.opacity, pb.opacity, f), 1, t)
         ..clipHeight = clip >= height(i) - 0.01 ? null : clip
         ..depth = mix(pa.depth, pb.depth, f);
+<<<<<<< HEAD
+=======
+      data.peekHeight = clip * data.scale <= DockStackMetrics.peek + precisionErrorTolerance ? data.clipHeight : null;
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
     }
     if (accessory != null && side != null) {
       final data = accessory.parentData! as DockStackParentData;
       final top = spreadFront == null
           ? 0.0
           : mix(mix(a.frontTop, b.frontTop, f), spreadY[spreadFront], t);
+<<<<<<< HEAD
+=======
+      final visible = (deckHeight - top).clamp(0.0, side.height);
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
       data
         ..offset = Offset(width - side.width, top)
         ..scale = 1
         ..opacity = mix(mix(a.frontWeight, b.frontWeight, f), spreadFront == null ? 0 : _weight(height(spreadFront)), t)
+<<<<<<< HEAD
         // Rising with the front card, not below the deck.
         ..clipHeight = (deckHeight - top).clamp(0.0, side.height)
+=======
+        // Clip only while rising. A full-height clip slices off the chip's outer shadow.
+        ..clipHeight = visible < side.height ? visible : null
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
         ..depth = spreadFront == null ? null : -1;
     }
 
@@ -494,6 +523,10 @@ class RenderDockStack extends RenderBox
         ..depth = folding > 0 ? -2 : null;
     }
 
+<<<<<<< HEAD
+=======
+    _cutOutFront(cards, from, accessory);
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
     size = constraints.constrain(Size(width, deckHeight));
     if (!listEquals(_reported, shown)) {
       _reported = shown;
@@ -503,6 +536,43 @@ class RenderDockStack extends RenderBox
     }
   }
 
+<<<<<<< HEAD
+=======
+  // The risk chip changes from a labelled stadium to a circle. Between it
+  // and the front card, the rear shells are visible below the usual peek.
+  void _cutOutFront(List<RenderBox> cards, List<int> order, RenderBox? accessory) {
+    final chip = accessory?.parentData as DockStackParentData?;
+    final folded = spread == 0 && turn == turn.roundToDouble();
+    Path? covered;
+    for (final (index, i) in order.indexed) {
+      final card = cards[i];
+      final data = card.parentData! as DockStackParentData;
+      if (!folded ||
+          accessory == null ||
+          chip == null ||
+          chip.opacity < 1 ||
+          accessory.size.isEmpty ||
+          !data.isPeek ||
+          index == 0 ||
+          card.size.height < DockMetrics.height + DockMetrics.gap) {
+        data.cover = null;
+        continue;
+      }
+      // Convert the union of nearer faces to the local coordinates used by
+      // this card's paint and by the shared backdrop mask.
+      final nearer = cards[order[index - 1]];
+      final front = nearer.parentData! as DockStackParentData;
+      final outline = front.cardOutline(nearer.size).transform(front.transformFor(nearer.size).storage);
+      covered = Path.combine(
+        PathOperation.union,
+        covered ?? const StadiumBorder().getOuterPath(chip.offset & accessory.size),
+        outline,
+      );
+      data.cover = covered.transform(Matrix4.inverted(data.transformFor(card.size)).storage);
+    }
+  }
+
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
   /// How much of a bar's slot a card has grown to.
   static double _weight(double height) => (height / (DockMetrics.height + DockMetrics.gap)).clamp(0.0, 1.0);
 
@@ -564,9 +634,59 @@ class RenderDockStack extends RenderBox
     return drawn;
   }
 
+<<<<<<< HEAD
   @override
   void paint(PaintingContext context, Offset offset) {
     for (final child in _paintOrder) {
+=======
+  final _peekClip = LayerHandle<ClipPathLayer>();
+  final _peekFilter = LayerHandle<BackdropFilterLayer>();
+
+  // Sample once in deck coordinates, outside the per-card transforms and
+  // opacity layers. Only the visible slivers may blur the wallpaper.
+  void _paintPeekBackdrop(PaintingContext context, Offset offset, List<RenderBox> cards) {
+    Path? mask;
+    ImageFilterConfig? filter;
+    BackdropKey? key;
+    for (final child in cards) {
+      final data = child.parentData! as DockStackParentData;
+      if (data.opacity <= 0 || data.clipHeight == null) continue;
+      final backdrop = data.peekBackdrop;
+      if (backdrop == null) continue;
+      filter = backdrop.filter;
+      key = backdrop.key;
+      (mask ??= Path()).addPath(backdrop.path, Offset.zero, matrix4: data.transformFor(child.size).storage);
+    }
+    if (mask == null || filter == null) {
+      _peekClip.layer = null;
+      _peekFilter.layer = null;
+      return;
+    }
+    // The whole deck can be shorter than its bottom gap during re-entry.
+    // Keep a full bar of samples even then; the mask still clips the output.
+    final bounds = mask.getBounds();
+    final bottom = math.max(bounds.top + DockMetrics.height, size.height - DockMetrics.gap);
+    final sample = Rect.fromLTRB(bounds.left, bounds.top, bounds.right, bottom);
+    final layer = _peekFilter.layer ??= BackdropFilterLayer();
+    layer
+      ..filter = filter.resolve(ImageFilterContext(bounds: sample.shift(offset)))
+      ..backdropKey = key;
+    _peekClip.layer = context.pushClipPath(
+      true,
+      offset,
+      bounds,
+      mask,
+      (context, _) => context.addLayer(layer),
+      oldLayer: _peekClip.layer,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final cards = _paintOrder;
+    _paintPeekBackdrop(context, offset, cards);
+    for (final child in cards) {
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
       final data = child.parentData! as DockStackParentData;
       void draw(PaintingContext context, Offset offset) {
         if (data.opacity >= 1) {
@@ -592,7 +712,11 @@ class RenderDockStack extends RenderBox
         );
       }
 
+<<<<<<< HEAD
       final clip = data.clipHeight;
+=======
+      final clip = data.cover == null ? data.clipHeight : null;
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
       if (clip == null) {
         data.clipHandle.layer = null;
         place(context, offset);
@@ -633,6 +757,11 @@ class RenderDockStack extends RenderBox
 
   @override
   void detach() {
+<<<<<<< HEAD
+=======
+    _peekClip.layer = null;
+    _peekFilter.layer = null;
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
     for (final child in _children) {
       final data = child.parentData! as DockStackParentData;
       data.clipHandle.layer = null;

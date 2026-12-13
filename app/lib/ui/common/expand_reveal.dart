@@ -16,6 +16,10 @@ class ExpandReveal extends StatefulWidget {
     required this.child,
     this.duration = AppMotion.collapse,
     this.curve = AppMotion.collapseCurve,
+<<<<<<< HEAD
+=======
+    this.clipWhenOpen = true,
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
   });
 
   final bool open;
@@ -25,6 +29,12 @@ class ExpandReveal extends StatefulWidget {
   /// 高度的缓动;要和别处同时动的东西(比如输入条上的胶囊)同步时换掉。
   final Curve curve;
 
+<<<<<<< HEAD
+=======
+  /// 带外投影的控件可在完全展开后解除裁剪,收展期间始终裁剪。
+  final bool clipWhenOpen;
+
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
   @override
   State<ExpandReveal> createState() => _ExpandRevealState();
 }
@@ -87,7 +97,23 @@ class _ExpandRevealState extends State<ExpandReveal> with SingleTickerProviderSt
         if (constraints.hasBoundedWidth) {
           child = SizedBox(width: constraints.maxWidth, child: child);
         }
+<<<<<<< HEAD
         return SizeTransition(sizeFactor: _size, alignment: AlignmentDirectional.topStart, child: child);
+=======
+        if (widget.clipWhenOpen) {
+          return SizeTransition(sizeFactor: _size, alignment: AlignmentDirectional.topStart, child: child);
+        }
+        // SizeTransition keeps its rectangular clip even at full height. Keep
+        // the child mounted and switch only the clip, not the widget tree.
+        return AnimatedBuilder(
+          animation: _size,
+          builder: (context, child) => ClipRect(
+            clipBehavior: _size.isCompleted ? Clip.none : Clip.hardEdge,
+            child: Align(alignment: AlignmentDirectional.topStart, heightFactor: _size.value, child: child),
+          ),
+          child: child,
+        );
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
       },
     );
   }
