@@ -12,6 +12,10 @@ import 'package:dsh_app/state/read_list_identity.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/workspaces_state.dart';
 import 'package:dsh_client/dsh_client.dart';
+<<<<<<< HEAD
+=======
+import 'package:flutter/widgets.dart' show AppLifecycleState;
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -218,6 +222,50 @@ void main() {
     expect(c.read(installedPluginsProvider).value!.single.name, 'plugin-Initial');
   });
 
+<<<<<<< HEAD
+=======
+  test('SIWC partial failure keeps a detail-only snapshot and recovers on resume once', () async {
+    final binding = TestWidgetsFlutterBinding.ensureInitialized();
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    var reads = 0;
+    host.carrier.handlers['models/catalog'] = (_) {
+      reads++;
+      if (reads == 2) {
+        return {
+          ...ListHost.models('Other'),
+          'failures': [
+            {'id': 'openai-siwc', 'message': 'OpenAI model catalog temporarily unavailable.'},
+          ],
+        };
+      }
+      return {
+        'groups': [
+          {
+            'id': 'openai-siwc',
+            'models': [
+              {'id': 'gpt', 'name': 'Official $reads'},
+            ],
+          },
+        ],
+      };
+    };
+    c.listen(modelCatalogProvider, (_, _) {});
+    await c.read(modelCatalogProvider.future);
+    await c.refresh(modelCatalogProvider.future);
+    expect(c.read(previousOfficialModelsProvider).single.name, 'Official 1');
+    expect(c.read(currentModelCatalogProvider)!.models.single.name, 'Other Model 0');
+    for (var i = 0; i < 2; i++) {
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await c.read(modelCatalogProvider.future);
+    }
+    expect(reads, 3);
+    expect(c.read(currentModelCatalogProvider)!.models.single.name, 'Official 3');
+    c.read(switchIdentityProvider.notifier).set(ReadListIdentity.of(['other-account']));
+    expect(c.read(previousOfficialModelsProvider), isEmpty);
+  });
+
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
   test('models display success across disconnect and a newly constructed client', () async {
     await c.read(modelCatalogProvider.future);
     expect(c.read(modelListViewProvider).readOnly, isFalse);

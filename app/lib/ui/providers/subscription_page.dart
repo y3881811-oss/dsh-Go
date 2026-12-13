@@ -142,6 +142,17 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
     // that doesn't show it has no models. (Other providers' failures don't
     // count against this one.)
     final failed = catalog.hasError || (catalog.value?.failures.any((f) => f.provider == wire) ?? false);
+<<<<<<< HEAD
+=======
+    if (_official &&
+        signedIn &&
+        status?.planEnabled == true &&
+        models.isEmpty &&
+        catalog.value != null &&
+        officialCatalogUnavailable(catalog.value!)) {
+      models.addAll(ref.watch(previousOfficialModelsProvider));
+    }
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
     final account = status?.account?.trim();
     const gap = SizedBox(height: 24);
     final modelsTitle = models.isEmpty ? l10n.engineModelTitle : l10n.engineProviderModelCount(models.length);
@@ -215,6 +226,10 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
                         showContext: profile != null,
                         onTap: profile == null ? null : () => _openContext(model, profile.modelOverrides[model.id]),
                       ),
+<<<<<<< HEAD
+=======
+                  if (_official && failed && models.isNotEmpty && !catalog.isLoading) _modelsFailed(catalog.error),
+>>>>>>> 3282a5f73473d4278695d6ddf6e58e1f153b073d
                 ],
               ),
             gap,
