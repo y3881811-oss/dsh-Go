@@ -186,6 +186,13 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
     return _bridge.install(dropKept: true);
   }
 
+  /// Last resort: overwrite the runtime even when the stray-process sweep
+  /// cannot confirm the runtime is idle (unreliable /proc observation).
+  Future<void> installForced() {
+    ref.read(readListCredentialEpochProvider.notifier).advance();
+    return _bridge.install(force: true);
+  }
+
   /// The API key is not passed here: it is written to DSH's own credential store
   /// after connecting (see connection_state.dart), so it can change without a restart.
   /// Keeps the current mode: in safe mode this starts safe mode again.

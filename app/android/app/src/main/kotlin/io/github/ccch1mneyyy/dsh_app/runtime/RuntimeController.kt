@@ -383,8 +383,14 @@ class RuntimeController private constructor(private val app: Context) : DshProce
         return if (active) runSafe else safeState == SafeState.ON
     }
 
-    /** [dropKept]: give up what a reset kept but cannot be put back (see [KeepFailed]). */
-    @Synchronized fun install(dropKept: Boolean = false, onDone: (Throwable?) -> Unit) {
+    /**
+     * [dropKept]: give up what a reset kept but cannot be put back (see [KeepFailed]).
+     * [force]: skip the stray-process sweep before overwriting the rootfs. A last-resort
+     * escape hatch for devices where process observation is unreliable and the sweep
+     * keeps reporting "running" although no runtime process is alive. Only skips the
+     * *sweep*; a genuinely live process ([process]/RUNNING phases) still blocks install.
+     */
+    @Synchronized fun install(dropKept: Boolean = false, force: Boolean = false, onDone: (Throwable?) -> Unit) {
         if (safShare.state.runtimeBlocked) return onDone(RootMaintenanceActiveException())
         if (phase == Phase.INSTALLING) return onDone(null)
         val current = runCatching { installer.isCurrent() }.getOrElse { return onDone(it) }
@@ -400,7 +406,9 @@ class RuntimeController private constructor(private val app: Context) : DshProce
             try {
                 log("[dsh-app] unpacking runtime ${manifest.runtimeVersion} (${manifest.abi})", "system")
                 val started = System.currentTimeMillis()
-                if (installer.rootfs.exists() &&
+                if (force) {
+                    log("[dsh-app] forced runtime install: skipping stray-process sweep", "system")
+                } else if (installer.rootfs.exists() &&
                     !DshProcess(app, manifest, installer.rootfs, this).killStraysForInstall()) {
                     throw RuntimeUpgradeBlocked("running")
                 }

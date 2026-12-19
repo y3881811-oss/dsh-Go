@@ -183,7 +183,10 @@ class RuntimePlugin :
                         .putExtra("upgrade", controller.statusSnapshot()["installedVersion"] != null)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) appContext.startForegroundService(intent)
                     else appContext.startService(intent)
-                    controller.install(dropKept = call.argument<Boolean>("dropKept") == true) { error ->
+                    controller.install(
+                        dropKept = call.argument<Boolean>("dropKept") == true,
+                        force = call.argument<Boolean>("force") == true,
+                    ) { error ->
                         appContext.startService(
                             Intent(appContext, DshService::class.java).setAction(DshService.ACTION_INSTALL_DONE)
                                 .putExtra(DshService.EXTRA_INSTALL_OK, error == null),
