@@ -63,17 +63,21 @@ jobs:
           channel: stable
           cache: true
 
-      # The licensed pack is not in the repo. Restore it from a secret so the
-      # hosted runner builds the same release the self-hosted one did.
-      - name: Materialize the companion pack
+      # The licensed pack is not in the repo. Download the real pack from this
+      # repository's companion-pack release (extracted from the official APK).
+      - name: Download the companion pack
         env:
-          PACK_BASE64: ${{ secrets.COMPANION_PACK_BASE64 }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          : "${PACK_BASE64:?missing COMPANION_PACK_BASE64}"
           mkdir -p "$RUNNER_TEMP/companion"
-          printf '%s' "$PACK_BASE64" | base64 -d > "$RUNNER_TEMP/companion/whale-girl.zip"
-          echo "DSH_COMPANION_PACK=$RUNNER_TEMP/companion/whale-girl.zip" >> "$GITHUB_ENV"
+          gh release download companion-pack-v1 \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern 'companion-pack-whale-girl.zip' \
+            --dir "$RUNNER_TEMP/companion" \
+            --clobber
+          echo "DSH_COMPANION_PACK=$RUNNER_TEMP/companion/companion-pack-whale-girl.zip" >> "$GITHUB_ENV"
+          echo "Companion pack downloaded"
 
       - name: Materialize the signing key
         env:
