@@ -63,6 +63,14 @@ jobs:
           channel: stable
           cache: true
 
+      # release builds must carry libtawcroot.so; its build needs the pinned NDK.
+      - name: Install the pinned Android NDK
+        run: |
+          set -euo pipefail
+          ndk=$(python3 -c "import json;print(json.load(open('runtime/tawcroot/source.json'))['ndkVersion'])")
+          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+
       # The licensed pack is not in the repo. Download the real pack from this
       # repository's companion-pack release (extracted from the official APK).
       - name: Download the companion pack
