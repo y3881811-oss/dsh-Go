@@ -56,10 +56,19 @@ jobs:
       memory: ${{ (steps.scope.outputs.all == 'true' || steps.filter.outputs.memory == 'true') && !startsWith(github.head_ref, 'pro/') }}
       ios_runtime: ${{ steps.filter.outputs.ios_runtime == 'true' && !startsWith(github.head_ref, 'pro/') }}
     steps:
+      # A manual run on a work branch pays for only the areas it touches, just
+      # like a PR; without a checkout the filter cannot see changed files.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - id: filter
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
+          # On a manual run compare the branch against main to find its changes.
+          base: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.base_ref }}
           # The paths outside each area's own are files its tests read.
           filters: |
             any: '**'
@@ -92,7 +101,7 @@ jobs:
       # back with no files, and every filter above false would skip every test while
       # CI OK still passed. No file list means run everything, as a push does.
       - id: scope
-        run: echo "all=${{ github.event_name != 'pull_request' || steps.filter.outputs.any != 'true' }}" >> "$GITHUB_OUTPUT"
+        run: echo "all=${{ github.event_name == 'push' || steps.filter.outputs.any != 'true' }}" >> "$GITHUB_OUTPUT"
 
   ios-runtime:
     name: iOS runtime regression

@@ -368,7 +368,8 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
               child: Text(l10n.localEnvUseRemote),
             ),
           ),
-        if (view == _SetupView.failed) ...[
+        if (view == _SetupView.failed &&
+            (state.status.error?.contains('runtime_upgrade_blocked:running') ?? false)) ...[
           const SizedBox(height: 4),
           Center(
             child: TextButton(
