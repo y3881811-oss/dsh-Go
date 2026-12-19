@@ -36,7 +36,7 @@ class _Bridge extends RuntimeBridge {
     bool visualReplies = true,
   }) async => calls.add('start');
   @override
-  Future<void> install({bool dropKept = false}) async => calls.add('install');
+  Future<void> install({bool dropKept = false, bool force = false}) async => calls.add('install');
   @override
   Future<void> reset({ResetKeep keep = const ResetKeep()}) async => calls.add('reset');
 }

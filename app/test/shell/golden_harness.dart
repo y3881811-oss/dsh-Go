@@ -40,6 +40,9 @@ class FakeRuntime extends LocalRuntimeController {
   Future<void> install() async {}
 
   @override
+  Future<void> installForced() => install();
+
+  @override
   Future<void> start() async {}
 
   @override
