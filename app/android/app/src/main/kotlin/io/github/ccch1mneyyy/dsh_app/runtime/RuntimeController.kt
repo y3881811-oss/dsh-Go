@@ -401,7 +401,7 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                 log("[dsh-app] unpacking runtime ${manifest.runtimeVersion} (${manifest.abi})", "system")
                 val started = System.currentTimeMillis()
                 if (installer.rootfs.exists() &&
-                    !DshProcess(app, manifest, installer.rootfs, this).killStrays()) {
+                    !DshProcess(app, manifest, installer.rootfs, this).killStraysForInstall()) {
                     throw RuntimeUpgradeBlocked("running")
                 }
                 if (dropKept) log("[dsh-app] installing without what could not be kept", "system")

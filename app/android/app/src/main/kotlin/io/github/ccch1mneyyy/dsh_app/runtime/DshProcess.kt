@@ -476,7 +476,34 @@ class DshProcess(
     /** Reap a captured process tree before releasing #17 ownership to another launch. */
     @Synchronized fun killStrays(): Boolean = reapStrays().complete
 
-    internal data class CleanupResult(val complete: Boolean, val ownedRemaining: Boolean, val canPruneTemp: Boolean = false)
+    /**
+     * Reap before overwriting the rootfs. Startup tolerates an observation gap once no
+     * captured identity remains; an install must use the same rule, otherwise platforms
+     * that hide most /proc entries (e.g. Android 9) report "0 owned, N unavailable" and
+     * a perfectly idle runtime is mistaken for a running one, permanently blocking the
+     * upgrade. [returns] true when no *known-owned* process remains (safe to overwrite).
+     */
+    @Synchronized fun killStraysForInstall(): Boolean {
+        val cleanup = reapStrays(allowObservationGap = true)
+        if (cleanup.safeToOverwriteRootfs() && !cleanup.complete) {
+            listener.onLog(
+                "[dsh-app] installing with incomplete process observation; no captured runtime identities remain",
+                "system",
+            )
+        }
+        return cleanup.safeToOverwriteRootfs()
+    }
+
+    internal data class CleanupResult(val complete: Boolean, val ownedRemaining: Boolean, val canPruneTemp: Boolean = false) {
+        /**
+         * Overwriting the rootfs is safe once no captured identity of this runtime remains.
+         * An observation gap (unreadable /proc entries) is not proof that our process is
+         * still alive, so it must not block an otherwise idle upgrade. This mirrors the
+         * start path, which proceeds when [ownedRemaining] is false. Hard deletes (reset)
+         * still require [complete] and intentionally do not use this predicate.
+         */
+        fun safeToOverwriteRootfs(): Boolean = !ownedRemaining
+    }
 
     /** Unknown ambient processes are not proof of ownership. Startup may
      * continue after reaping every captured identity, while
