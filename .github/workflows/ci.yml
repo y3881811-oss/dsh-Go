@@ -11,6 +11,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      skip_runtime:
+        description: 'Skip the Runtime, bridge and memory replay job (useful on hosted runners without native scope / clean npm PATH)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -472,7 +478,7 @@ jobs:
   runtime:
     name: Runtime, bridge and memory replay
     needs: changes
-    if: needs.changes.outputs.runtime == 'true'
+    if: needs.changes.outputs.runtime == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.skip_runtime)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 40
     env:
@@ -752,6 +758,7 @@ jobs:
       - if: >-
           needs.changes.result != 'success' || contains(needs.*.result, 'failure') ||
           contains(needs.*.result, 'cancelled') ||
-          (needs.changes.outputs.memory == 'true' && needs.runtime.result != 'success') ||
+          (needs.changes.outputs.memory == 'true' && needs.runtime.result != 'success' &&
+           !(github.event_name == 'workflow_dispatch' && inputs.skip_runtime)) ||
           (github.event_name == 'pull_request' && needs.changes.outputs.ios_runtime == 'true' && needs.ios-runtime.result != 'success')
         run: exit 1
