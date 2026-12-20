@@ -118,7 +118,7 @@ class _Runtime extends RuntimeBridge {
   Future<RuntimeLogSnapshot> logSnapshot({int lines = 300}) async => const RuntimeLogSnapshot([], 0);
 
   @override
-  Future<void> install({bool dropKept = false}) async {
+  Future<void> install({bool dropKept = false, bool force = false}) async {
     installs++;
     report(RuntimeStatus(phase: RuntimePhase.installing, installedVersion: current.installedVersion));
   }

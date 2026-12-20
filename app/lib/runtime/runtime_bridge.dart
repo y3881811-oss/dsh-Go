@@ -653,8 +653,15 @@ class RuntimeBridge {
       _methods.invokeMethod<void>('cancelManagedSkill', {'requestId': requestId});
 
   /// [dropKept]: give up what a reset kept but cannot be put back.
-  Future<void> install({bool dropKept = false}) =>
-      _methods.invokeMethod<void>('install', dropKept ? const {'dropKept': true} : null);
+  /// [force]: skip the stray-process sweep as a last resort on devices whose
+  /// process observation is unreliable.
+  Future<void> install({bool dropKept = false, bool force = false}) {
+    final args = <String, Object?>{
+      if (dropKept) 'dropKept': true,
+      if (force) 'force': true,
+    };
+    return _methods.invokeMethod<void>('install', args.isEmpty ? null : args);
+  }
 
   /// [phoneStorage] mounts the phone's shared storage at /sdcard (needs [requestStorage] first).
   /// [mode] null keeps the current mode; [EngineMode.normal] while in safe mode starts the

@@ -103,11 +103,29 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
 
   /// Through the one entry ([runtimeInstallProvider]): a request while an
   /// unpack is on its way is that same unpack.
-  void _install({bool dropKept = false}) {
+  void _install({bool dropKept = false, bool force = false}) {
     setState(() => _installRequested = true);
     // Sample the time left from the start.
     ref.read(installEtaProvider);
-    unawaited(ref.read(runtimeInstallProvider.notifier).install(dropKept: dropKept));
+    unawaited(ref.read(runtimeInstallProvider.notifier).install(dropKept: dropKept, force: force));
+  }
+
+  /// Last-resort install: skipping the process sweep can overwrite a rootfs
+  /// while a runtime is still alive, so require an explicit confirmation.
+  Future<void> _confirmForceInstall() async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(l10n.commonConfirm),
+        content: Text(l10n.shellRuntimeIncomplete),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
+          TextButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.commonConfirm)),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) _install(force: true);
   }
 
   _SetupView _viewFor(LocalRuntimeState state, {required bool launchFailed}) {
@@ -350,6 +368,17 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
               child: Text(l10n.localEnvUseRemote),
             ),
           ),
+        if (view == _SetupView.failed &&
+            (state.status.error?.contains('runtime_upgrade_blocked:running') ?? false)) ...[
+          const SizedBox(height: 4),
+          Center(
+            child: TextButton(
+              onPressed: _confirmForceInstall,
+              style: TextButton.styleFrom(foregroundColor: colors.danger),
+              child: Text(l10n.shellRetryNow),
+            ),
+          ),
+        ],
       ],
     );
   }

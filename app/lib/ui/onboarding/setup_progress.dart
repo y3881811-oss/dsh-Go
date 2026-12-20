@@ -39,22 +39,29 @@ class RuntimeInstallController extends Notifier<bool> {
   bool build() => false;
 
   /// [dropKept]: give up what a reset kept but cannot put back.
-  Future<void> install({bool dropKept = false}) {
+  /// [force]: last resort, skip the stray-process sweep before overwriting.
+  Future<void> install({bool dropKept = false, bool force = false}) {
     if (_pending case final pending?) return pending;
     if (ref.read(localRuntimeProvider).status.phase == RuntimePhase.installing) return Future.value();
-    final run = _pending = _run(dropKept);
+    final run = _pending = _run(dropKept: dropKept, force: force);
     return run.whenComplete(() {
       if (identical(_pending, run)) _pending = null;
     });
   }
 
-  Future<void> _run(bool dropKept) async {
+  Future<void> _run({bool dropKept = false, bool force = false}) async {
     state = false;
     // Installing means wanting it here: launches without it no longer skip setup.
     unawaited(ref.read(onboardingPrefsProvider.notifier).setLocalDeclined(false));
     try {
       final runtime = ref.read(localRuntimeProvider.notifier);
-      await (dropKept ? runtime.installDroppingKept() : runtime.install());
+      if (force) {
+        await runtime.installForced();
+      } else if (dropKept) {
+        await runtime.installDroppingKept();
+      } else {
+        await runtime.install();
+      }
     } catch (_) {
       if (ref.mounted && ref.read(localRuntimeProvider).status.phase == RuntimePhase.notInstalled) state = true;
     }
