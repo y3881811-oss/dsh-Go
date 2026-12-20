@@ -127,6 +127,7 @@ fetch() {
   done
   if [[ "$fetched" != 1 ]]; then
     rm -f "$dest.part"
+    if [[ "${FETCH_SOFT:-0}" == "1" ]]; then return 1; fi
     if [[ -n "$want" && -z "$RUNTIME_INPUT_STORE_URL" ]]; then
       log "自留回落不可用：未配置 RUNTIME_INPUT_STORE_URL"
     fi
@@ -191,6 +192,44 @@ termux_deb() {  # $1 = package, $2 = version, $3 = termux arch; echoes path
   fi
   fetch "$TERMUX_REPO/$file" "$dest" "$pin"
   printf '%s' "$dest"
+}
+
+# Termux drops old package versions from its pool regularly. When the pinned
+# version 404s, resolve the newest version from the Packages index and adopt it
+# (version variable + hash pin + prefetched deb) so the build keeps working.
+# $1 = package, $2 = name of the VERSION variable to update, $3 = termux arch.
+adapt_termux_version() {
+  local pkg="$1" var="$2" arch="$3" old="${!2}"
+  local pool="${pkg:0:1}"; [[ "$pkg" != lib* ]] || pool="${pkg:0:4}"
+  local old_name="${pkg}_${old}_${arch}.deb"
+  local old_pin; old_pin="$(pin_of "$old_name")"
+  local dest="$CACHE/termux/$old_name"
+  # Already cached and intact: nothing to adapt.
+  if [[ -f "$dest" && -n "$old_pin" && "$(sha256 "$dest")" == "$old_pin" ]]; then
+    return 0
+  fi
+  # Probe the pinned URL softly (no die on 404).
+  if FETCH_SOFT=1 fetch "$TERMUX_REPO/pool/main/$pool/$pkg/$old_name" "$dest" "$old_pin"; then
+    return 0
+  fi
+  # Pinned version is gone: find the newest version in the index.
+  log "Termux $pkg $old unavailable; resolving newest version from index"
+  local idx="$CACHE/termux/Packages-$arch"
+  fetch "$TERMUX_REPO/dists/stable/main/binary-$arch/Packages" "$idx.new" && mv "$idx.new" "$idx"
+  local rec ver file sha
+  rec="$(awk -v RS= -v p="$pkg" '$0 ~ "(^|\n)Package: " p "\n" { print; exit }' "$idx")"
+  [[ -n "$rec" ]] || die "Termux index has no $pkg for $arch"
+  ver="$(sed -n 's/^Version: //p' <<<"$rec" | tail -1)"
+  file="$(sed -n 's/^Filename: //p' <<<"$rec" | tail -1)"
+  sha="$(sed -n 's/^SHA256: //p' <<<"$rec" | tail -1)"
+  [[ -n "$ver" && -n "$file" && -n "$sha" ]] || die "cannot resolve latest $pkg from index"
+  if [[ "$ver" == "$old" ]]; then die "index still lists $pkg $old but its pool file is missing"; fi
+  local name="${pkg}_${ver}_${arch}.deb"
+  printf -v "$var" '%s' "$ver"          # update TALLOC_VERSION / PROOT_VERSION / ...
+  PIN["$name"]="$sha"                    # adopt the new hash
+  local newdest="$CACHE/termux/$name"
+  fetch "$TERMUX_REPO/$file" "$newdest" "$sha"
+  log "adopted $pkg $ver (was $old)"
 }
 
 # Extra Ubuntu noble packages (tzdata, ca-certificates, git and their dependency closure).
@@ -398,6 +437,10 @@ build_abi() {
   local -a extra_debs=(); mapfile -t extra_debs < "$work/extra-debs.txt"
   [[ ${#extra_debs[@]} -gt 0 ]] || die "Ubuntu package resolution produced nothing"
   local python; python="$(python_dist "$termux_arch")"
+  # Adapt to upstream Termux pool churn before resolving each deb.
+  adapt_termux_version proot           PROOT_VERSION  "$termux_arch"
+  adapt_termux_version libtalloc       TALLOC_VERSION "$termux_arch"
+  adapt_termux_version libandroid-shmem SHMEM_VERSION "$termux_arch"
   proot_deb="$(termux_deb proot "$PROOT_VERSION" "$termux_arch")"
   talloc_deb="$(termux_deb libtalloc "$TALLOC_VERSION" "$termux_arch")"
   shmem_deb="$(termux_deb libandroid-shmem "$SHMEM_VERSION" "$termux_arch")"
