@@ -12,9 +12,9 @@ on:
         required: true
         type: string
       upload_release:
-        description: Attach the APK to the release of that version
+        description: Create the release if missing and upload the APK (check to auto-publish)
         required: false
-        default: false
+        default: true
         type: boolean
 
 permissions:
@@ -173,15 +173,27 @@ jobs:
             ${{ steps.assets.outputs.out }}/SHA256SUMS
           retention-days: 14
 
-      - name: Attach it to the release
+      - name: Publish the release (create if missing, then upload)
         if: inputs.upload_release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
           OUT: ${{ steps.assets.outputs.out }}
           RELEASE_APK: ${{ steps.assets.outputs.release }}
+          GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          gh release upload "v$VERSION_NAME" \
+          tag="v$VERSION_NAME"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag exists; uploading assets"
+          else
+            echo "Creating release $tag"
+            gh release create "$tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "DSH Go $VERSION_NAME" \
+              --generate-notes
+          fi
+          gh release upload "$tag" \
             "$OUT/$RELEASE_APK" "$OUT/SHA256SUMS" \
             --clobber --repo "$GITHUB_REPOSITORY"
