@@ -8,6 +8,9 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # Upstream sync may add/modify .github/workflows/*.yml; GITHUB_TOKEN needs
+  # this scope or the push is rejected ("refusing to allow a GitHub App ...").
+  workflows: write
 
 concurrency:
   group: sync-upstream
