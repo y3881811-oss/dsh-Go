@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: release-apk-hosted-${{ inputs.version }}
@@ -194,6 +195,7 @@ jobs:
       # are already published on the Releases page, so only the newest run's
       # artifact is kept here.
       - name: Prune old APK artifacts
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
