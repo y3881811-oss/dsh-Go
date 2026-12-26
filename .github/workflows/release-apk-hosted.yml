@@ -188,7 +188,41 @@ jobs:
           path: |
             ${{ steps.assets.outputs.out }}/dsh-go-*.apk
             ${{ steps.assets.outputs.out }}/SHA256SUMS
-          retention-days: 14
+          retention-days: 7
+
+      # Keep Actions artifacts under the 2 GB free-tier quota. Old APK builds
+      # are already published on the Releases page, so only the newest run's
+      # artifact is kept here.
+      - name: Prune old APK artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, urllib.request
+          api = "https://api.github.com/repos/%s/actions/artifacts" % os.environ["GITHUB_REPOSITORY"]
+          headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                     "Accept": "application/vnd.github+json", "User-Agent": "artifact-prune"}
+          req = urllib.request.Request(api + "?per_page=100", headers=headers)
+          with urllib.request.urlopen(req, timeout=30) as r:
+              arts = json.load(r).get("artifacts", [])
+          total = sum(a["size_in_bytes"] for a in arts)
+          seen_apk = False
+          GB = 1024 ** 3
+          for a in sorted(arts, key=lambda x: x["created_at"], reverse=True):
+              if total < 1.5 * GB:
+                  break
+              if a["name"].startswith("apk-hosted-"):
+                  if not seen_apk:
+                      seen_apk = True
+                      continue
+              d = urllib.request.Request(api + "/" + str(a["id"]), headers=headers, method="DELETE")
+              with urllib.request.urlopen(d, timeout=30) as r:
+                  if r.status == 204:
+                      total -= a["size_in_bytes"]
+                      print("pruned artifact %s (%.1f MB)" % (a["name"][:50], a["size_in_bytes"] / 1048576))
+          print("artifacts after prune: %.2f GB / 2 GB" % (total / GB))
+          PY
 
       - name: Publish the release (create if missing, then upload)
         if: inputs.upload_release
