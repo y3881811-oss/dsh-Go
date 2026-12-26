@@ -5,7 +5,6 @@ import android.os.Process as AndroidProcess
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
-import io.github.ccch1mneyyy.dsh_app.performance.PerformancePolicy
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneGuest
 import java.io.File
 import java.io.IOException
@@ -29,6 +28,8 @@ class DshProcess(
     private val manifest: RuntimeManifest,
     private val rootfs: File,
     private val listener: Listener,
+    /** /proc identity sweep budget; callers on lightweight devices pass a shorter one. */
+    private val cleanupBudgetMs: Long = 2000L,
 ) {
     interface Listener {
         /** Raw display line and a separate copy with streamed private-key bodies removed. */
@@ -516,7 +517,7 @@ class DshProcess(
     private fun reapStraysLocked(allowObservationGap: Boolean): CleanupResult {
         val myPid = AndroidProcess.myPid()
         val roots = setOf(rootfs.absolutePath, rootfs.canonicalPath)
-        val deadline = System.nanoTime() + PerformancePolicy.cleanupBudgetMs(context) * 1_000_000L
+        val deadline = System.nanoTime() + cleanupBudgetMs * 1_000_000L
         var first = true
         while (true) {
             // A persisted bare PID can be reused by a hidden, unrelated process.
