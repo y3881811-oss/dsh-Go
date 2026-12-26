@@ -182,6 +182,31 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks" app/android/key.properties
 
+      - name: Publish the release (create if missing, then upload)
+        if: inputs.upload_release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          OUT: ${{ steps.assets.outputs.out }}
+          RELEASE_APK: ${{ steps.assets.outputs.release }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION_NAME"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag exists; uploading assets"
+          else
+            echo "Creating release $tag"
+            gh release create "$tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "DSH Go $VERSION_NAME" \
+              --generate-notes
+          fi
+          gh release upload "$tag" \
+            "$OUT/$RELEASE_APK" "$OUT/SHA256SUMS" \
+            --clobber --repo "$GITHUB_REPOSITORY"
+
       - name: Keep the APK as a run artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -225,28 +250,3 @@ jobs:
                       print("pruned artifact %s (%.1f MB)" % (a["name"][:50], a["size_in_bytes"] / 1048576))
           print("artifacts after prune: %.2f GB / 2 GB" % (total / GB))
           PY
-
-      - name: Publish the release (create if missing, then upload)
-        if: inputs.upload_release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION_NAME: ${{ steps.version.outputs.name }}
-          OUT: ${{ steps.assets.outputs.out }}
-          RELEASE_APK: ${{ steps.assets.outputs.release }}
-          GITHUB_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          tag="v$VERSION_NAME"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $tag exists; uploading assets"
-          else
-            echo "Creating release $tag"
-            gh release create "$tag" \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --title "DSH Go $VERSION_NAME" \
-              --generate-notes
-          fi
-          gh release upload "$tag" \
-            "$OUT/$RELEASE_APK" "$OUT/SHA256SUMS" \
-            --clobber --repo "$GITHUB_REPOSITORY"
