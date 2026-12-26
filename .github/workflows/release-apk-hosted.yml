@@ -67,12 +67,29 @@ jobs:
           cache: true
 
       # release builds must carry libtawcroot.so; its build needs the pinned NDK.
+      # Cache the NDK across runs: sdkmanager downloads ~1 GB on a cold runner.
+      - name: Restore the pinned Android NDK cache
+        id: ndk-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /usr/local/lib/android/sdk/ndk
+          key: ndk-${{ runner.os }}-${{ hashFiles('runtime/tawcroot/source.json') }}
       - name: Install the pinned Android NDK
         run: |
           set -euo pipefail
           ndk=$(python3 -c "import json;print(json.load(open('runtime/tawcroot/source.json'))['ndkVersion'])")
-          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" >/dev/null
+          if [ ! -d "$ANDROID_HOME/ndk/$ndk" ]; then
+            echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" >/dev/null
+          else
+            echo "NDK $ndk restored from cache"
+          fi
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+      - name: Save the pinned Android NDK cache
+        if: steps.ndk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /usr/local/lib/android/sdk/ndk
+          key: ${{ steps.ndk-cache.outputs.cache-primary-key }}"
 
       # The licensed pack is not in the repo. Download the real pack from this
       # repository's companion-pack release (extracted from the official APK).
