@@ -95,6 +95,35 @@ jobs:
           grep -q -- "-Xmx6g" app/android/gradle.properties || { echo "::error::sync would drop fork heap: gradle.properties missing -Xmx6g"; exit 1; }
           echo "fork fixes intact after merge"
 
+          # Keep GitHub Actions cache well under the 10 GB free-tier quota.
+          # Old keys from lockfile churn are never hit again; drop oldest first.
+          python3 - <<'PY'
+          import json, os, urllib.request
+          api = "https://api.github.com/repos/%s/actions/caches" % os.environ["GITHUB_REPOSITORY"]
+          headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                     "Accept": "application/vnd.github+json", "User-Agent": "sync-cache-guard"}
+          def get(url):
+              req = urllib.request.Request(url, headers=headers)
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.load(r)
+          def delete(url):
+              req = urllib.request.Request(url, headers=headers, method="DELETE")
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return r.status
+          GB = 1024 ** 3
+          data = get(api + "?per_page=100")
+          caches = sorted(data.get("actions_caches", []), key=lambda c: c.get("created_at", ""))
+          total = sum(c.get("size_in_bytes", 0) for c in caches)
+          print("actions cache: %.2f GB / 10 GB" % (total / GB))
+          for c in caches:
+              if total < 7 * GB:
+                  break
+              if delete(api + "/" + str(c["id"])) == 204:
+                  total -= c.get("size_in_bytes", 0)
+                  print("pruned old cache %s (%.1f MB)" % (c["key"][:50], c.get("size_in_bytes", 0) / 1048576))
+          print("actions cache after prune: %.2f GB" % (total / GB))
+          PY
+
           git push -u origin "$BRANCH"
 
           BODY="自动检测到 fork 落后于 ccch1mneyyy/dsh-Go。fork main: $BASE_SHA；上游 main: $UP_SHA。请 review 后合并。"
