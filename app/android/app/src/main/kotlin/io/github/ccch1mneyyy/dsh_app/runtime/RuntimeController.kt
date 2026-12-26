@@ -419,7 +419,7 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                 if (force) {
                     log("[dsh-app] forced runtime install: skipping stray-process sweep", "system")
                 } else if (installer.rootfs.exists() &&
-                    !DshProcess(app, manifest, installer.rootfs, this).killStraysForInstall()) {
+                    !DshProcess(app, manifest, installer.rootfs, this, PerformancePolicy.cleanupBudgetMs(app)).killStraysForInstall()) {
                     throw RuntimeUpgradeBlocked("running")
                 }
                 if (dropKept) log("[dsh-app] installing without what could not be kept", "system")
@@ -818,6 +818,7 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                                 this@RuntimeController.onLog(line, stream, storageLine)
                             }
                         },
+                        cleanupBudgetMs = PerformancePolicy.cleanupBudgetMs(app),
                     ).also {
                         launched = it
                         lastLaunch = it.launchDiagnostics
@@ -963,7 +964,7 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                 }
                 // A finished waiter may have reported incomplete cleanup. Captured identities
                 // outlive its launcher; do not retire their rootfs while any still remain.
-                val cleanup = DshProcess(app, manifest, installer.rootfs, this).reapStrays()
+                val cleanup = DshProcess(app, manifest, installer.rootfs, this, PerformancePolicy.cleanupBudgetMs(app)).reapStrays()
                 check(cleanup.complete) { "runtime stop incomplete; retry reset after cleanup" }
                 lastLaunch = null
                 try {
@@ -1171,7 +1172,7 @@ class RuntimeController private constructor(private val app: Context) : DshProce
         }
         RuntimeRecoveryGate.check(state, mainProfileOnly) {
             // onExit can follow an incomplete sweep; inspect the shared captured identities again.
-            DshProcess(app, manifest, installer.rootfs, this).killStrays()
+            DshProcess(app, manifest, installer.rootfs, this, PerformancePolicy.cleanupBudgetMs(app)).killStrays()
         }
     }
 
