@@ -117,7 +117,16 @@ class DshProcess(
         pidFile.delete() // also removes a stale/dangling symlink; never reuse a previous run's PID
         check(!java.nio.file.Files.exists(pidFile.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) { "cannot remove stale runtime pid file" }
         port = pickPort()
-        val tmp = File(context.cacheDir, "proot-tmp").apply { mkdirs() }
+        // Android may evict cacheDir under memory pressure. Ensure the PRoot glue
+        // directory really exists and is writable; a silent mkdirs() failure shows
+        // up later as "proot error: can't create temporary file".
+        val tmp = File(context.cacheDir, "proot-tmp")
+        fun ensureProotTmp(): Boolean {
+            if (tmp.isDirectory && tmp.canWrite()) return true
+            tmp.deleteRecursively()
+            return tmp.mkdirs() && tmp.isDirectory && tmp.canWrite()
+        }
+        check(ensureProotTmp()) { "cannot create writable proot temporary directory at ${tmp.absolutePath}" }
         if (cleanup.canPruneTemp) {
             val reclaimed = ProotTempFiles.prune(tmp) { pid -> processReader.uid(pid) == null }
             if (reclaimed.removed > 0) listener.onLog("[dsh-app] reclaimed ${reclaimed.removed} stale proot temporary directories", "system")
