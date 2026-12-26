@@ -17,6 +17,16 @@ object PerformancePolicy {
         return PerformanceRules.autoStart(profile.tier, prefs.getString(MODE, null), null, hot(context))
     }
 
+    /** Budget for /proc identity sweeps. On low-tier/thermal devices unreadable PIDs
+     * are a permanent Android restriction, so retrying for two seconds only burns CPU.
+     * A short budget still lets genuinely owned processes be signalled and reaped. */
+    fun cleanupBudgetMs(context: Context): Long {
+        val p = DevicePerformance.read(context)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val light = PerformanceRules.lightweight(p.tier, prefs.getString(MODE, null), hot(context))
+        return if (light) 300L else 2000L
+    }
+
     /** Mutates only the two budget entries; manifest flags and explicit launch values remain intact. */
     fun applyEngineEnvironment(context: Context, env: MutableMap<String, String>, argv: List<String>, launchEnv: Map<String, String>) {
         val p = DevicePerformance.read(context)

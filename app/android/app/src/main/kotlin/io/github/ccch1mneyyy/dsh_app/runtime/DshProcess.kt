@@ -5,6 +5,7 @@ import android.os.Process as AndroidProcess
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import io.github.ccch1mneyyy.dsh_app.performance.PerformancePolicy
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneGuest
 import java.io.File
 import java.io.IOException
@@ -515,7 +516,7 @@ class DshProcess(
     private fun reapStraysLocked(allowObservationGap: Boolean): CleanupResult {
         val myPid = AndroidProcess.myPid()
         val roots = setOf(rootfs.absolutePath, rootfs.canonicalPath)
-        val deadline = System.nanoTime() + 2_000_000_000L
+        val deadline = System.nanoTime() + PerformancePolicy.cleanupBudgetMs(context) * 1_000_000L
         var first = true
         while (true) {
             // A persisted bare PID can be reused by a hidden, unrelated process.
