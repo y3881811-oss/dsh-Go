@@ -60,9 +60,21 @@ jobs:
           git checkout -b "$BRANCH"
 
           if ! git merge FETCH_HEAD --no-edit -m "chore: sync upstream ($SHORT)" --allow-unrelated-histories; then
-            echo "::error::merge 存在冲突，已中止同步；请本地手动同步后重试"
-            git merge --abort || true
-            exit 1
+            # Known fork customization: gradle.properties keeps the 16G hosted
+            # runner heap (6g / 2g) even when upstream tweaks the same lines.
+            conflicts=$(git diff --name-only --diff-filter=U)
+            extra=$(printf '%s\n' "$conflicts" | grep -v '^app/android/gradle.properties$' | grep -v '^$' || true)
+            if [ -n "$extra" ]; then
+              echo "::error::merge 存在需人工处理的冲突: $extra"
+              git merge --abort || true
+              exit 1
+            fi
+            if [ -n "$conflicts" ]; then
+              echo "auto-resolving gradle.properties conflict (keeping fork heap)"
+              git checkout --ours app/android/gradle.properties
+              git add app/android/gradle.properties
+              git commit --no-edit
+            fi
           fi
 
           # Guard: keep this fork's runtime-upgrade fixes. A merge can silently
@@ -75,6 +87,12 @@ jobs:
           done
           grep -q "force: Boolean" "$RC" || { echo "::error::sync would drop fork fix: $RC missing force param"; exit 1; }
           grep -q "forced runtime install" "$RC" || { echo "::error::sync would drop fork fix: $RC missing force log"; exit 1; }
+          grep -q "adapt_termux_version" runtime/build-runtime.sh || { echo "::error::sync would drop fork fix: build-runtime.sh missing adapt_termux_version"; exit 1; }
+          grep -q "SYNC_PAT" .github/workflows/x.yml || { echo "::error::sync would drop fork fix: x.yml missing SYNC_PAT"; exit 1; }
+          grep -q "sync would drop fork fix" .github/workflows/x.yml || { echo "::error::sync would drop fork fix: x.yml missing guard"; exit 1; }
+          ! grep -q "^  runtime:$" .github/workflows/ci.yml || { echo "::error::sync would reintroduce CI runtime job"; exit 1; }
+          grep -q "setup-gradle" .github/workflows/release-apk-hosted.yml || { echo "::error::sync would drop fork fix: release workflow missing Gradle cache"; exit 1; }
+          grep -q -- "-Xmx6g" app/android/gradle.properties || { echo "::error::sync would drop fork heap: gradle.properties missing -Xmx6g"; exit 1; }
           echo "fork fixes intact after merge"
 
           git push -u origin "$BRANCH"

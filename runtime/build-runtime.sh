@@ -232,6 +232,31 @@ adapt_termux_version() {
   log "adopted $pkg $ver (was $old)"
 }
 
+# The proot GPL source zip is pinned to PROOT_VERSION. If that archive is gone
+# from GitHub (tag removed / repository reorganized), fall back to the newest
+# tag via the GitHub API and adopt it together with PIN + PROOT_VERSION so the
+# deb and its license/source stay consistent.
+adapt_proot_source() {
+  local dest="$CACHE/termux/proot-v$PROOT_VERSION.zip"
+  local pin; pin="$(pin_of "proot-v$PROOT_VERSION.zip")"
+  if FETCH_SOFT=1 fetch "https://github.com/termux/proot/archive/v$PROOT_VERSION.zip" "$dest" "$pin"; then
+    return 0
+  fi
+  log "proot v$PROOT_VERSION source archive unavailable; resolving latest tag"
+  local tag
+  tag="$(curl -fsSL --connect-timeout 20 "https://api.github.com/repos/termux/proot/tags?per_page=1" |
+    python3 -c 'import json,sys; tags=json.load(sys.stdin); print(tags[0]["name"] if tags else "")')"
+  [[ -n "$tag" ]] || die "cannot resolve latest termux/proot tag"
+  local ver="${tag#v}" old_ver="$PROOT_VERSION"
+  [[ "$ver" == "$old_ver" ]] && die "proot v$old_ver archive missing and API still returns it"
+  local name="proot-$tag.zip"
+  local newdest="$CACHE/termux/$name"
+  fetch "https://github.com/termux/proot/archive/$tag.zip" "$newdest"
+  printf -v PROOT_VERSION '%s' "$ver"
+  PIN["$name"]="$(sha256 "$newdest")"
+  log "adopted proot source $tag (was v$old_ver)"
+}
+
 # Extra Ubuntu noble packages (tzdata, ca-certificates, git and their dependency closure).
 # Chain of trust: InRelease of noble / noble-updates / noble-security verified with gpgv against
 # ubuntu-archive-keyring.gpg from the checksum-verified Ubuntu Base tarball -> Packages.xz hash
@@ -444,8 +469,8 @@ build_abi() {
   proot_deb="$(termux_deb proot "$PROOT_VERSION" "$termux_arch")"
   talloc_deb="$(termux_deb libtalloc "$TALLOC_VERSION" "$termux_arch")"
   shmem_deb="$(termux_deb libandroid-shmem "$SHMEM_VERSION" "$termux_arch")"
+  adapt_proot_source
   proot_src="$CACHE/termux/proot-v$PROOT_VERSION.zip"
-  fetch "https://github.com/termux/proot/archive/v$PROOT_VERSION.zip" "$proot_src" "$(pin_of "proot-v$PROOT_VERSION.zip")"
 
   # -- jniLibs: Termux binaries, renamed lib*.so so the package manager extracts them --
   local debx="$work/debs"; rm -rf "$debx"
