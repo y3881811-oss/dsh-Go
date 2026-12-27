@@ -401,25 +401,22 @@ jobs:
           # The runner image has sshd; apt only if one day it does not (its mirror can stall for minutes).
           command -v sshd > /dev/null || { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends openssh-server; }
           sudo mkdir -p /run/sshd
+      - name: Mailbox cleanup and recovery
+        if: contains(needs.changes.outputs.dart_packages, 'dsh_remote')
+        working-directory: services/share-worker
+        env:
+          TEST_DART_PACKAGE_CONFIG: ${{ github.workspace }}/packages/dsh_remote/.dart_tool/package_config.json
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node node_modules/vitest/vitest.mjs run test/fish-mail-cleanup.test.ts
       # The packages share nothing and dsh_tavern alone is most of the time: side by side, each
-      # with its own log, printed in order afterwards. The share-worker mailbox test runs beside
-      # them too: it reads dsh_remote's package config, not the other packages' results.
+      # with its own log, printed in order afterwards.
       - name: Analyze and test the packages side by side
         env:
           PACKAGES: ${{ needs.changes.outputs.dart_packages }}
-          TEST_DART_PACKAGE_CONFIG: ${{ github.workspace }}/packages/dsh_remote/.dart_tool/package_config.json
         run: |
           read -ra names <<< "$PACKAGES"
           pids=()
-          mailbox=
-          if [[ " $PACKAGES " == *" dsh_remote "* ]]; then
-            (
-              cd services/share-worker
-              npm ci --ignore-scripts --no-audit --no-fund
-              node node_modules/vitest/vitest.mjs run test/fish-mail-cleanup.test.ts
-            ) > "$RUNNER_TEMP/mailbox.log" 2>&1 &
-            mailbox=$!
-          fi
           for pkg in "${names[@]}"; do
             (
               cd "packages/$pkg"
@@ -429,11 +426,6 @@ jobs:
                 dart analyze
                 dart test
                 dart test --platform chrome test/src/ssh_compression_web_test.dart
-              elif [ "$pkg" = dsh_tavern ]; then
-                # This suite alone is most of the step; use all four cores once the
-                # other packages have finished instead of the default half.
-                dart analyze
-                dart test -j 4
               else
                 dart analyze
                 dart test
@@ -442,17 +434,6 @@ jobs:
             pids+=($!)
           done
           failed=0
-          if [ -n "$mailbox" ]; then
-            status=0
-            wait "$mailbox" || status=$?
-            echo "::group::mailbox cleanup and recovery: exit $status"
-            cat "$RUNNER_TEMP/mailbox.log"
-            echo "::endgroup::"
-            if [ "$status" -ne 0 ]; then
-              echo "::error::share-worker mailbox cleanup failed"
-              failed=1
-            fi
-          fi
           for i in "${!names[@]}"; do
             status=0
             wait "${pids[$i]}" || status=$?
