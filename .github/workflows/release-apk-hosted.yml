@@ -67,7 +67,8 @@ jobs:
           channel: stable
           cache: true
 
-      # release builds must carry libtawcroot.so; its build needs the pinned NDK.
+      # libdsh-pty.so (runtime/root-pty) is built with the pinned NDK; its version
+      # comes from the tawcroot source pin (kept for that reason only).
       # Cache the NDK across runs: sdkmanager downloads ~1 GB on a cold runner.
       - name: Read the pinned Android NDK version
         id: ndk-version

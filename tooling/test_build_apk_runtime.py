@@ -263,14 +263,21 @@ apk.write_bytes(b'fake APK: shell flow only')
                 path.write_text(json.dumps(data))
                 self.assert_blocked(self.run_script(), message)
 
-    def test_release_needs_libtawcroot_and_debug_goes_on_without_it(self):
+    def test_release_and_debug_do_not_build_or_package_libtawcroot(self):
         self.make_bundle("arm64", 2)
         self.env["TAWCROOT_EXIT"] = "1"
-        self.assert_blocked(self.run_script("--release", "-f", "arm64"), "libtawcroot.so did not build")
-        result = self.run_script("--debug", "-f", "arm64")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("tawcroot launch option will be unavailable", result.stderr)
-        self.assertEqual(len(self.calls()), 1)
+        stale = self.root / "runtime/out-tawcroot/jniLibs/arm64-v8a"
+        stale.mkdir(parents=True)
+        (stale / "libtawcroot.so").write_bytes(b"stale")
+        for mode in ("--release", "--debug"):
+            with self.subTest(mode=mode):
+                stale.mkdir(parents=True, exist_ok=True)
+                (stale / "libtawcroot.so").write_bytes(b"stale")
+                result = self.run_script(mode, "-f", "arm64")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("tawcroot", result.stderr)
+                self.assertFalse((self.root / "runtime/out-tawcroot").exists())
+                self.assertEqual(len(self.calls()), 1)
 
     def test_release_needs_libdsh_pty_and_debug_goes_on_without_it(self):
         self.make_bundle("arm64", 2)
