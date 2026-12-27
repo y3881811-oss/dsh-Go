@@ -185,7 +185,7 @@ jobs:
       - name: Publish the release (create if missing, then upload)
         if: inputs.upload_release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SYNC_PAT }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
           OUT: ${{ steps.assets.outputs.out }}
           RELEASE_APK: ${{ steps.assets.outputs.release }}
