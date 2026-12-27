@@ -202,7 +202,7 @@ class AdditionalLocaleTest(MergeFixture):
         self.write('ru', {'title': ru})
         self.write('es', {'title': '{n, plural, one{{n} archivo} other{{n} archivos}}'})
         self.write('ko', {'title': '파일 {n}개'})
-        result = self.run_cli('--no-gen')
+        result = self.run_cli('--no-gen', '--locale', 'ru')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads((self.parts.parent / 'app_ru.arb').read_text(encoding='utf-8')),
                          {'@@locale': 'ru', 'title': ru})
@@ -246,7 +246,7 @@ class AdditionalLocaleTest(MergeFixture):
             (self.parts / f'other_area_{lang}.arb').write_text(
                 json.dumps({'regionTitle': value}), encoding='utf-8')
         self.write('es_MX', {'title': 'Título'})
-        result = self.run_cli('--no-gen', '--locale', 'es_MX')
+        result = self.run_cli('--no-gen', '--locale', 'es', '--locale', 'es_MX')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads((self.parts.parent / 'app_es_MX.arb').read_text(encoding='utf-8')),
                          {'@@locale': 'es_MX', 'regionTitle': 'Título', 'title': 'Título'})
@@ -257,7 +257,7 @@ class AdditionalLocaleTest(MergeFixture):
         self.assert_locale_rejected('missing orphan_zh.arb')
 
     def test_malformed_duplicate_and_builtin_locale_arguments_fail_cleanly(self):
-        for options in [('--locale', '../fr'), ('--locale', 'fr-FR'), ('--locale', 'en'), ('--locale', 'ru'),
+        for options in [('--locale', '../fr'), ('--locale', 'fr-FR'), ('--locale', 'en'), ('--locale', 'zh'),
                         ('--locale', 'fr', '--locale', 'fr'), ('--part',)]:
             with self.subTest(options=options):
                 result = self.run_cli('--no-gen', *options)
