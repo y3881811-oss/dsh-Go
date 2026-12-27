@@ -133,8 +133,14 @@ object PerformanceRules {
         if (!containsKey("UV_THREADPOOL_SIZE")) {
             put("UV_THREADPOOL_SIZE", manifestDefaults["UV_THREADPOOL_SIZE"] ?: threadPool(p.availableProcessors, light).toString())
         }
+        // V8 compile cache: a repeat start reuses compiled JS instead of recompiling every
+        // module through proot's slower file IO. Caller-provided values still win.
+        if (!containsKey("NODE_COMPILE_CACHE")) {
+            put("NODE_COMPILE_CACHE", NODE_COMPILE_CACHE)
+        }
     }
 
+    const val NODE_COMPILE_CACHE = "/root/.cache/node-compile-cache"
     private val ENV_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
     private val HEAP_LIMIT = Regex("(?:^|[\\s\"'])--(?:max[-_]old[-_]space[-_]size(?:[-_]percentage)?|max[-_]heap[-_]size)(?:[=\\s\"']|$)")
 }

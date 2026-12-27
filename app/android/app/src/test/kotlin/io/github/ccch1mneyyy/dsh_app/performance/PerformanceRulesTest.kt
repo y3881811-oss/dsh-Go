@@ -84,15 +84,17 @@ class PerformanceRulesTest {
         assertEquals("--dns-result-order=ipv4first --max-old-space-size=2048", env["NODE_OPTIONS"])
         assertEquals("Asia/Shanghai", env["TZ"])
         assertEquals("4", env["UV_THREADPOOL_SIZE"])
+        assertEquals("/root/.cache/node-compile-cache", env["NODE_COMPILE_CACHE"])
         assertFalse(env.containsKey("HOME"))
     }
 
     @Test fun explicitEnvironmentIncludingEmptyOptionsIsNotOverwritten() {
         val env = PerformanceRules.engineEnvironment(high, true,
-            mapOf("NODE_OPTIONS" to "", "UV_THREADPOOL_SIZE" to "7"),
+            mapOf("NODE_OPTIONS" to "", "UV_THREADPOOL_SIZE" to "7", "NODE_COMPILE_CACHE" to "/custom/cache"),
             mapOf("NODE_OPTIONS" to "--dns-result-order=ipv4first"))
         assertEquals("", env["NODE_OPTIONS"])
         assertEquals("7", env["UV_THREADPOOL_SIZE"])
+        assertEquals("/custom/cache", env["NODE_COMPILE_CACHE"])
     }
 
     @Test fun manifestHeapAndThreadLimitsRemainAuthoritative() {

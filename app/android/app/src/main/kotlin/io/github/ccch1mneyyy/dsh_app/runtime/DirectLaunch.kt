@@ -304,7 +304,7 @@ object DirectLaunch {
             val mount = mounts.firstOrNull { path == it.guest || path.startsWith("${it.guest}/") }
             return if (mount == null) rootPath + path else mount.host + path.removePrefix(mount.guest)
         }
-        for (key in listOf("HOME", "DSH_HOME", "DSH_AGENTS_HOME", "TMPDIR", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE")) {
+        for (key in listOf("HOME", "DSH_HOME", "DSH_AGENTS_HOME", "TMPDIR", "NODE_COMPILE_CACHE", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE")) {
             directEnv[key]?.let { directEnv[key] = hostPath(it) }
         }
         directEnv["SSL_CERT_DIR"]?.let { directEnv["SSL_CERT_DIR"] = it.split(':').joinToString(":", transform = ::hostPath) }
