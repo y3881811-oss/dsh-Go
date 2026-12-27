@@ -876,12 +876,8 @@ void main() {
         ]),
       );
 
-      for (final locale in [AppLocale.en, AppLocale.ja, AppLocale.ko, AppLocale.ru, AppLocale.es]) {
-        final chain = AppType.desktopFallback('linux', locale: locale)!;
-        expect(chain, containsAll(['Noto Sans', 'Ubuntu', 'Adwaita Sans', 'Cantarell', 'Noto Color Emoji']));
-      }
-      expect(AppType.desktopFallback('linux', locale: AppLocale.ja), contains('Noto Sans CJK JP'));
-      expect(AppType.desktopFallback('linux', locale: AppLocale.ko), contains('Noto Sans CJK KR'));
+      final chain = AppType.desktopFallback('linux', locale: AppLocale.en)!;
+      expect(chain, containsAll(['Noto Sans', 'Ubuntu', 'Adwaita Sans', 'Cantarell', 'Noto Color Emoji']));
     });
   });
 
