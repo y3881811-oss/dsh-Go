@@ -27,7 +27,28 @@ fun main(args: Array<String>) {
         File(root, "root").mkdirs()
         File(root, "root/.dsh-go-direct-path-alias").writeText("v1\n${root.canonicalPath}\n")
     }
-    if (case == "l2s-fallback-unknown") File(root, "root/.l2s").apply { mkdirs() }.resolve("kept").writeText("fixture")
+    if (case == "l2s-fallback-unknown") {
+        File(root, "root/.l2s").apply { mkdirs() }.resolve("kept").writeText("fixture")
+        // Direct runtime fixture: after the store is tidied this case launches directly.
+        val direct = File(root, "opt/dsh-go/direct").apply { mkdirs() }
+        for (name in listOf("preload.mjs", "dns.mjs", "modules.mjs")) File(direct, name).writeText("// direct fixture\n")
+        File(direct, "native-addons.json").writeText("{}\n")
+        File(root, "opt/node/bin/node").apply {
+            parentFile.mkdirs()
+            writeText("#!/bin/sh\nexit 0\n")
+            check(setExecutable(true, true))
+        }
+        File(root, "usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2").apply {
+            parentFile.mkdirs()
+            writeText("#!/bin/sh\nexit 0\n")
+            check(setExecutable(true, true))
+        }
+        File(root, "opt/dsh/node_modules/@vscode/ripgrep-linux-x64/bin/rg").apply {
+            parentFile.mkdirs()
+            writeBytes(File("/bin/sh").readBytes())
+            check(setExecutable(true, true))
+        }
+    }
     if (case == "prior-direct-alias" || case == "symlink-config-no-alias") {
         val config = File(root, "opt/dsh-app/direct/config.json")
         config.parentFile.mkdirs()
@@ -55,10 +76,15 @@ fun main(args: Array<String>) {
     if (case in setOf("default-owned", "default-captured-unknown")) Os.ignoreSignals += pid
     if (case == "default-captured-unknown") Os.denyAfterSignal += pid
     val alias = "${root.canonicalPath}:${root.canonicalPath}"
-    val runtime = DshProcess(Context(root), RuntimeManifest(launchArgv = listOf(
+    val launchArgv = if (case == "l2s-fallback-unknown") listOf(
+        launcher.path, "-b", "{ROOTFS}:{ROOTFS}", "-b", "/fixture-storage:/mnt/storage",
+        "/usr/bin/env", "-i", "{GUEST_ENV}", "/bin/sh", "-c",
+        "echo \$\$ > /tmp/dsh-web.pid; exec /usr/local/bin/dsh web --host 127.0.0.1 --port 3080 --no-open"
+    ) else listOf(
         launcher.path, "-b", "{ROOTFS}:{ROOTFS}", "-b", "/fixture-storage:/mnt/storage",
         "/usr/bin/env", "-i", "{GUEST_ENV}", "startup-probe-command"
-    )), root, object : DshProcess.Listener {
+    )
+    val runtime = DshProcess(Context(root), RuntimeManifest(launchArgv = launchArgv), root, object : DshProcess.Listener {
         override fun onLog(line: String, stream: String, storageLine: String) { logs += line }
         override fun onReady(source: DshProcess, baseUrl: String, token: String) {}
         override fun onStartupFailure(source: DshProcess) {}
@@ -85,7 +111,7 @@ fun main(args: Array<String>) {
             expect(methods == listOf(expectsDirect), "actual launch mode was not reported")
             expect(exits == listOf(0), "fixture launch did not exit successfully")
             expect(captured.contains(alias) == expectsAlias, "unexpected physical rootfs alias")
-            expect(captured.contains("/fixture-storage:/mnt/storage"), "caller storage bind changed")
+            if (!expectsDirect) expect(captured.contains("/fixture-storage:/mnt/storage"), "caller storage bind changed")
             if (case == "l2s-fallback-unknown") expect(runtime.directFallbackReason == null, "fallback reason should be cleared after tidying links")
         }
         if (!shouldLaunch) {
