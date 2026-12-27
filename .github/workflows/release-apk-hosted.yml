@@ -150,7 +150,10 @@ jobs:
         run: bash runtime/build-runtime.sh arm64-v8a
 
       - name: Save the runtime download cache
-        if: ${{ always() }}
+        # Only a missed exact key needs saving; a hit (or another run creating
+        # the same key) must not turn into a failed cache reservation warning.
+        if: ${{ always() && steps.runtime-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: runtime/.cache
