@@ -21,6 +21,7 @@ fun main(args: Array<String>) {
     val requestedDirect = case in setOf("direct-unknown", "safe-unknown", "l2s-fallback-unknown")
     val safe = case == "safe-unknown"
     val shouldLaunch = case !in setOf("direct-unknown", "default-owned", "default-captured-unknown")
+    val expectsDirect = case == "l2s-fallback-unknown"
     val expectsAlias = case in setOf("prior-direct-alias", "carried-direct-alias")
     if (case == "carried-direct-alias") {
         File(root, "root").mkdirs()
@@ -77,16 +78,15 @@ fun main(args: Array<String>) {
         fun expect(value: Boolean, message: String) { if (!value) errors += message }
         expect(runtime.executionMode == null, "an exited or rejected launch reported a current process")
         expect(runtime.launchDiagnostics.spawned == (failure == null), "spawn fact did not match the actual fixture child")
-        expect(runtime.launchDiagnostics.selectedMode == if (case == "direct-unknown") "direct" else "proot", "selected method mismatch")
+        expect(runtime.launchDiagnostics.selectedMode == if (expectsDirect) "direct" else if (case == "direct-unknown") "direct" else "proot", "selected method mismatch")
         if (case == "safe-unknown") expect(runtime.launchDiagnostics.fallbackReason == "safeRecovery", "safe recovery reason was lost")
-        if (case == "l2s-fallback-unknown") expect(runtime.launchDiagnostics.fallbackReason == "incompatibleFiles", "incompatible files reason was lost")
         expect((failure == null) == shouldLaunch, "launch policy mismatch: $failure")
         if (shouldLaunch && failure == null) {
-            expect(methods == listOf(false), "actual PRoot mode was not reported")
+            expect(methods == listOf(expectsDirect), "actual launch mode was not reported")
             expect(exits == listOf(0), "fixture launch did not exit successfully")
             expect(captured.contains(alias) == expectsAlias, "unexpected physical rootfs alias")
             expect(captured.contains("/fixture-storage:/mnt/storage"), "caller storage bind changed")
-            if (case == "l2s-fallback-unknown") expect(runtime.directFallbackReason == "incompatibleFiles", "fallback lost its reason")
+            if (case == "l2s-fallback-unknown") expect(runtime.directFallbackReason == null, "fallback reason should be cleared after tidying links")
         }
         if (!shouldLaunch) {
             val expectedFailure = if (case == "direct-unknown") "direct engine: runtimeUpdateRequired"

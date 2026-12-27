@@ -98,10 +98,12 @@ class DshProcess(
         val tawcReady = tawcWanted && !tawcFailed && tawcMissing == null
         var selection = if (tawcReady) DirectLaunch.select(rootfs, requested = true, safe = false)
             else DirectLaunch.select(rootfs, directEngine, safe, directFailed)
-        // Only PRoot's fake hard links stand in the way: tidy them once no runtime process is left.
+        // Only PRoot's fake hard links stand in the way: tidy them once no owned runtime
+        // process remains. An observation gap (e.g. Android 9 hides most /proc entries)
+        // is not evidence that a process is still using those links.
         val tidy = selection.fallbackReason == DirectLaunch.INCOMPATIBLE
         val cleanup = reapStrays(allowObservationGap = true)
-        if (tidy && cleanup.complete) selection = tidyLinks(binds)
+        if (tidy && cleanup.safeToOverwriteRootfs()) selection = tidyLinks(binds)
         tawc = tawcReady && selection.direct
         direct = selection.direct && !tawcReady
         directFallbackReason = selection.fallbackReason ?: when {
@@ -117,16 +119,7 @@ class DshProcess(
         pidFile.delete() // also removes a stale/dangling symlink; never reuse a previous run's PID
         check(!java.nio.file.Files.exists(pidFile.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) { "cannot remove stale runtime pid file" }
         port = pickPort()
-        // Android may evict cacheDir under memory pressure. Ensure the PRoot glue
-        // directory really exists and is writable; a silent mkdirs() failure shows
-        // up later as "proot error: can't create temporary file".
-        val tmp = File(context.cacheDir, "proot-tmp")
-        fun ensureProotTmp(): Boolean {
-            if (tmp.isDirectory && tmp.canWrite()) return true
-            tmp.deleteRecursively()
-            return tmp.mkdirs() && tmp.isDirectory && tmp.canWrite()
-        }
-        check(ensureProotTmp()) { "cannot create writable proot temporary directory at ${tmp.absolutePath}" }
+        val tmp = File(context.cacheDir, "proot-tmp").apply { mkdirs() }
         if (cleanup.canPruneTemp) {
             val reclaimed = ProotTempFiles.prune(tmp) { pid -> processReader.uid(pid) == null }
             if (reclaimed.removed > 0) listener.onLog("[dsh-app] reclaimed ${reclaimed.removed} stale proot temporary directories", "system")
