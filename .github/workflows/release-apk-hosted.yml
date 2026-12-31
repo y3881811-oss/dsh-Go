@@ -146,8 +146,32 @@ jobs:
           key: runtime-downloads-v1-${{ hashFiles('runtime/build-runtime.sh', 'runtime/locks/**') }}
           restore-keys: runtime-downloads-v1-
 
+      - name: Restore the built runtime cache
+        id: runtime-out-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            runtime/out/arm64-v8a/assets
+            runtime/out/arm64-v8a/jniLibs
+            runtime/out/arm64-v8a/build-report.json
+            runtime/out/manifest.json
+          key: runtime-out-v1-${{ runner.os }}-${{ hashFiles('runtime/build-runtime.sh', 'runtime/lib/**', 'runtime/locks/**', 'runtime/patches/**', 'runtime/bridge/dsh-go-bridge/**') }}
+
       - name: Build the arm64 runtime
+        if: steps.runtime-out-cache.outputs.cache-hit != 'true'
         run: bash runtime/build-runtime.sh arm64-v8a
+
+      - name: Save the built runtime cache
+        if: ${{ success() && steps.runtime-out-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            runtime/out/arm64-v8a/assets
+            runtime/out/arm64-v8a/jniLibs
+            runtime/out/arm64-v8a/build-report.json
+            runtime/out/manifest.json
+          key: ${{ steps.runtime-out-cache.outputs.cache-primary-key }}
 
       - name: Save the runtime download cache
         # Only a missed exact key needs saving; a hit (or another run creating
@@ -162,7 +186,7 @@ jobs:
       - name: Build the signed arm64 APK
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}
-        run: tooling/build-apk.sh --keep-daemon --build-name "$VERSION_NAME"
+        run: bash tooling/build-apk.sh --keep-daemon --build-name "$VERSION_NAME"
 
       - name: Rename to the release asset name
         id: assets
