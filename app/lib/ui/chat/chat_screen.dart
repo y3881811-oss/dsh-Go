@@ -131,7 +131,6 @@ import 'widgets/permission_pill.dart';
 import 'widgets/plus_panel.dart';
 import 'widgets/quote_chip.dart';
 import 'widgets/send_mode.dart';
-import 'widgets/read_only_bar.dart';
 import 'widgets/phone_skill_banner.dart';
 import 'widgets/unknown_results_banner.dart';
 

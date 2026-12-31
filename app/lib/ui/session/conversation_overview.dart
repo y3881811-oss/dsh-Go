@@ -573,6 +573,7 @@ class _Basics extends ConsumerWidget {
     final model = ref.watch(chatProvider(sessionId).select((s) => s.model));
     final catalog = ref.watch(currentModelCatalogProvider);
     final effective = model ?? catalog?.defaultSelection;
+    final readOnly = false;
     return LayoutBuilder(
       builder: (context, constraints) {
         final under = panelValueUnder(context, constraints);

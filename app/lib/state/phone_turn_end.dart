@@ -286,6 +286,7 @@ class PhoneTurnEndController extends Notifier<void> {
     final client = ref.read(localConnectionProvider).value?.client;
     final generation = client?.mux.generation;
     final reopen = ref.read(phoneReturnPrefProvider) && !ref.read(appForegroundProvider);
+    final bot = false;
     final result = await ref.read(phoneChannelProvider).finishTask(
       taskId: id, sessionId: session, host: HostRef.local.encode(), reopen: reopen,
       runId: task.endedRunId, generation: task.endedGeneration, appOnly: bot,
@@ -431,6 +432,7 @@ class PhoneTurnEndController extends Notifier<void> {
     }
     final taskId = link.taskId!;
     final reopen = ref.read(phoneReturnPrefProvider) && !ref.read(appForegroundProvider);
+    final bot = false;
     final channel = ref.read(phoneChannelProvider);
     return () async {
       final result = await channel.finishTask(
