@@ -15,7 +15,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../feel/feel.dart';
 import '../notify/chat_alerts.dart';
 import '../performance/performance_state.dart';
-import '../state/bots_state.dart' show dsBotSessionFilterProvider;
 import '../state/chat_state.dart';
 import '../state/connection_state.dart';
 import '../state/hosts_state.dart';
@@ -811,20 +810,11 @@ final petPendingProvider = Provider<List<PetPending>>((ref) {
 /// A pet pack is being unpacked: the pet carries it in (docs/design/pets.md §4.2).
 final petCarryingProvider = NotifierProvider<FlagController, bool>(() => FlagController(false));
 
-/// All level signals, excluding DS Bot's private sessions (DS Bot owns its own
-/// inbox and notifications).
+/// All level signals.
 final petSignalsProvider = Provider<PetSignals>((ref) {
-  final rawFocus = ref.watch(petFocusProvider);
-  final skipDsBot = ref.watch(dsBotSessionFilterProvider);
-  final focus = rawFocus != null && skipDsBot(rawFocus.host, rawFocus.sessionId) ? null : rawFocus;
-  final runs = [
-    for (final r in ref.watch(petRunsProvider))
-      if (!skipDsBot(r.host, r.sessionId) && !skipDsBot(r.host, r.root)) r,
-  ];
-  final pending = [
-    for (final p in ref.watch(petPendingProvider))
-      if (!skipDsBot(p.host, p.sessionId)) p,
-  ];
+  final focus = ref.watch(petFocusProvider);
+  final runs = ref.watch(petRunsProvider).toList();
+  final pending = ref.watch(petPendingProvider).toList();
   return PetSignals(
     focus: focus,
     viewed: focus != null && ref.watch(appForegroundProvider) && ref.watch(chatOnScreenProvider),

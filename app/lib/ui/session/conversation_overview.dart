@@ -14,7 +14,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../plugins/native/native_state.dart';
 import '../../runtime/runtime_state.dart';
-import '../../state/agents_state.dart' show selectSubagent, subagentLineageProvider, subagentParentProvider;
 import '../../state/chat_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/features_state.dart';
@@ -25,7 +24,6 @@ import '../../state/session_modes.dart';
 import '../../state/session_search.dart' show folderLabel;
 import '../../state/sessions_state.dart';
 import '../../state/usage_state.dart';
-import '../agents/agent_widgets.dart';
 import '../chat/header_schedule.dart' show showHeaderSchedules;
 import '../chat/header_schedule_format.dart' show scheduleStamp;
 import '../chat/model_sheet.dart';
@@ -73,7 +71,6 @@ class ConversationOverview extends ConsumerWidget {
         NativeOverviewCards(sessionId: sessionId),
         _Progress(sessionId: sessionId),
         _Jobs(sessionId: sessionId),
-        _Subagents(sessionId: sessionId),
       ],
     );
   }
@@ -258,10 +255,7 @@ class _Title extends ConsumerWidget {
       ref.watch(chatProvider(sessionId).select((s) => s.title)),
       listed,
     ].map((t) => t?.trim()).firstWhere((t) => t?.isNotEmpty ?? false, orElse: () => null);
-    // A one-shot subagent is named by the task it was given.
-    final readOnly = ref.watch(
-      subagentParentProvider(sessionId).select((p) => p?.address.mode == SubagentMode.oneShot),
-    );
+    const readOnly = false;
     final turns = ref.watch(chatProvider(sessionId).select((s) => s.turns));
     final running = turns.any((t) => t.running);
     final shown = title ?? l10n.commonNewChat;
@@ -566,9 +560,7 @@ class _Basics extends ConsumerWidget {
       onSelected: (selection) {
         if (!identical(ref.read(modelSelectionScopeProvider), scope) ||
             !identical(ref.read(activeConnectionProvider).value?.client, client) ||
-            ref.read(currentSessionProvider) != sessionId ||
-            // The list can learn what kind of subagent this is while the sheet is open.
-            ref.read(subagentParentProvider(sessionId))?.address.mode == SubagentMode.oneShot) {
+            ref.read(currentSessionProvider) != sessionId) {
           return;
         }
         ref.read(chatProvider(sessionId).notifier).setModel(selection);
@@ -578,10 +570,7 @@ class _Basics extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // A one-shot subagent takes no messages, nor another model or permissions.
-    final readOnly = ref.watch(
-      subagentParentProvider(sessionId).select((p) => p?.address.mode == SubagentMode.oneShot),
-    );
+    const readOnly = false;
     final model = ref.watch(chatProvider(sessionId).select((s) => s.model));
     final catalog = ref.watch(currentModelCatalogProvider);
     final effective = model ?? catalog?.defaultSelection;
@@ -820,40 +809,6 @@ class _Jobs extends ConsumerWidget {
           ),
         if (jobs.length > panelCardRows)
           PanelMore(label: l10n.shellPanelMore(jobs.length - panelCardRows), onTap: more),
-      ],
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// 子代理: who this conversation sent out, and how each is doing.
-
-class _Subagents extends ConsumerWidget {
-  const _Subagents({required this.sessionId});
-
-  final String sessionId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final nodes = ref.watch(subagentLineageProvider(sessionId));
-    if (nodes.isEmpty) return const SizedBox.shrink();
-    void more() => _openTab(context, sessionId, SessionTab.subagents);
-    return PanelCard(
-      title: l10n.hubTabSubagents,
-      summary: Text(lineageSubtitle(nodes) ?? lineageTitle(nodes)),
-      onMore: more,
-      children: [
-        for (final node in nodes.take(panelCardRows))
-          SubagentRow(
-            node: node,
-            onOpen: (node) {
-              selectSubagent(ref, node.address);
-              ConversationPanelClose.of(context);
-            },
-          ),
-        if (nodes.length > panelCardRows)
-          PanelMore(label: l10n.shellPanelMore(nodes.length - panelCardRows), onTap: more),
       ],
     );
   }

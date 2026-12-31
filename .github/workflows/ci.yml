@@ -51,7 +51,7 @@ jobs:
       startup_policy: ${{ (steps.scope.outputs.all == 'true' || steps.filter.outputs.startup_policy == 'true') && !startsWith(github.head_ref, 'pro/') }}
       packages: ${{ (steps.scope.outputs.all == 'true' || steps.filter.outputs.packages == 'true') && !startsWith(github.head_ref, 'pro/') }}
       # The packages whose tests a pull request runs; a push (or an empty file list) runs all four.
-      dart_packages: ${{ steps.scope.outputs.all == 'true' && 'dsh_client dsh_remote dsh_tavern dartssh2' || format('{0} {1} {2} {3}', steps.filter.outputs.pkg_client == 'true' && 'dsh_client' || '', steps.filter.outputs.pkg_remote == 'true' && 'dsh_remote' || '', steps.filter.outputs.pkg_tavern == 'true' && 'dsh_tavern' || '', steps.filter.outputs.pkg_ssh == 'true' && 'dartssh2' || '') }}
+      dart_packages: ${{ steps.scope.outputs.all == 'true' && 'dsh_client dsh_remote dartssh2' || format('{0} {1} {2}', steps.filter.outputs.pkg_client == 'true' && 'dsh_client' || '', steps.filter.outputs.pkg_remote == 'true' && 'dsh_remote' || '', steps.filter.outputs.pkg_ssh == 'true' && 'dartssh2' || '') }}
       ios_runtime: ${{ steps.filter.outputs.ios_runtime == 'true' && !startsWith(github.head_ref, 'pro/') }}
     steps:
       - id: filter
@@ -70,7 +70,6 @@ jobs:
             # dsh_remote depends on dsh_client and dartssh2; nothing else depends on another.
             pkg_client: [*ci, 'packages/dsh_client/**']
             pkg_remote: [*ci, 'packages/dsh_remote/**', 'packages/dsh_client/**', 'packages/dartssh2/**', 'services/share-worker/scripts/fish-mail-e2e.dart', 'services/share-worker/test/fish-mail-e2e.mjs', 'services/share-worker/test/fish-mail-cleanup.test.ts', 'services/share-worker/package.json', 'services/share-worker/package-lock.json']
-            pkg_tavern: [*ci, 'packages/dsh_tavern/**']
             pkg_ssh: [*ci, 'packages/dartssh2/**']
             # The simulator regression takes about 25 minutes on macOS, so a pull request
             # runs it only for files the iOS build owns. Every push to main runs
@@ -208,11 +207,6 @@ jobs:
           flutter analyze --no-pub
           python3 tool/l10n_merge.py
           git diff --exit-code -- lib/l10n
-      # Her stage's own contracts: render budget, the float window (stage.js run against
-      # fake device boundaries), and the model replay, whose adapt checker runs on this job's Dart.
-      - name: Companion stage contracts
-        working-directory: .
-        run: node --test tooling/companion/*.test.mjs app/test/companion/*.test.cjs
 
   flutter:
     name: Flutter ${{ matrix.shard }}
@@ -235,14 +229,7 @@ jobs:
         split_index: [0]
         split_total: [0]
         include:
-          - { shard: page-0, split_file: test/companion/companion_page_test.dart, split_index: 0, split_total: 3 }
-          - { shard: page-1, split_file: test/companion/companion_page_test.dart, split_index: 1, split_total: 3 }
-          - { shard: page-2, split_file: test/companion/companion_page_test.dart, split_index: 2, split_total: 3 }
-          - { shard: visit-0, split_file: test/companion/companion_agent_visit_test.dart, split_index: 0, split_total: 2 }
-          - { shard: visit-1, split_file: test/companion/companion_agent_visit_test.dart, split_index: 1, split_total: 2 }
     env:
-      SPLIT_PAGE_TEST: test/companion/companion_page_test.dart
-      SPLIT_VISIT_TEST: test/companion/companion_agent_visit_test.dart
       DSH_TEST_FONT_DIR: /usr/share/fonts/opentype/noto
       NOTO_CJK_VERSION: 1:20230817+repack1-3
       NOTO_EMOJI_VERSION: v2.051
@@ -343,7 +330,7 @@ jobs:
       - name: Test this shard's bundles
         if: matrix.split_file == 'none'
         run: |
-          python3 tool/bundle_tests.py --shard ${{ matrix.shard }}/10 --without "$SPLIT_PAGE_TEST" --without "$SPLIT_VISIT_TEST" > "$RUNNER_TEMP/targets.txt"
+          python3 tool/bundle_tests.py --shard ${{ matrix.shard }}/10 > "$RUNNER_TEMP/targets.txt"
           flutter test --no-pub --concurrency=4 --reporter github --file-reporter "json:$RUNNER_TEMP/bundles.json" $(cat "$RUNNER_TEMP/targets.txt") && exit
           # No report means flutter test stopped before any test (a build hook, say); its output above says why.
           test -s "$RUNNER_TEMP/bundles.json" || exit 1

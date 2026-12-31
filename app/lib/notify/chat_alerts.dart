@@ -21,12 +21,12 @@ import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
 
-import '../companion/companion_signals.dart';
 import '../diagnostics/secret_mask.dart';
 import '../feel/feel.dart';
 import '../l10n/host_text.dart';
 import '../l10n/l10n.dart';
 import '../media/media_format.dart' show chatTitleShown;
+import '../companion/companion_signals.dart';
 import '../state/hosts_state.dart';
 import '../state/turn_failure_text.dart';
 

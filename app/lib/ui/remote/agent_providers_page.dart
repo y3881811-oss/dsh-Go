@@ -37,7 +37,7 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/model_channels_state.dart';
-import '../bots/bot_sheets.dart' show confirmDelete;
+import '../common/confirm_delete.dart' show confirmDelete;
 import '../common/expand_reveal.dart';
 import '../common/list_page_row.dart';
 import '../common/masked_text_controller.dart';

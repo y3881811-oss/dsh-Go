@@ -8,7 +8,6 @@ import '../../desktop/platform.dart';
 import '../../desktop/ui/desktop_layout_state.dart';
 import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
-import '../../state/agents_state.dart' show selectConversation;
 import '../../state/hive_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/sessions_state.dart';
@@ -63,7 +62,7 @@ Future<void> openHiveSession(
   if (dsh) {
     await choice.select(null);
     if (!ref.context.mounted) return;
-    selectConversation(ref, id);
+    ref.read(currentSessionProvider.notifier).select(id);
   } else {
     await choice.select(cell.agent);
     if (!ref.context.mounted) return;

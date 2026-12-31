@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../phone/skydive/skydive_auth.dart';
 import '../phone/skydive/skydive_channel.dart';
 import '../voice/voice_bridge.dart';
-import 'voice_state.dart';
 
 export '../phone/skydive/skydive_auth.dart';
 export '../phone/skydive/skydive_channel.dart';

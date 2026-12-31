@@ -21,10 +21,8 @@ import '../../state/hosts_state.dart' show activeHostProvider;
 import '../../state/plugins_state.dart';
 import '../../state/slim_mode_state.dart';
 import '../common/feature_tile.dart';
-import '../agents/team_page.dart';
 import '../hive/hive_front.dart';
 import '../hive/hive_page.dart';
-import '../bots/bots_page.dart';
 import '../community/community_page.dart';
 import '../cordis/cordis_page.dart';
 import '../files/files_page.dart';
@@ -331,29 +329,12 @@ final featureSections = <FeatureSection>[
       native: (_) => const HiveInFront(child: HivePage()),
     ),
     FeatureItem.localized(
-      id: 'agent-team',
-      title: (l10n) => l10n.catalogAgentTeam,
-      summary: (l10n) => l10n.catalogAgentTeamSummary,
-      icon: AppIcons.team,
-      requiresDsh: true,
-      native: (id) => TeamPage(sessionId: id),
-    ),
-    FeatureItem.localized(
       id: 'cot-translation',
       title: (l10n) => l10n.catalogCotTranslation,
       summary: (l10n) => l10n.catalogCotTranslationSummary,
       icon: AppIcons.translate,
       requiresDsh: true,
       action: (context, ref, _) => _bundleSheet(context, ref, cotTranslationBundle),
-    ),
-    FeatureItem.localized(
-      id: 'voice-input',
-      title: (l10n) => l10n.catalogVoiceInput,
-      summary: (l10n) => l10n.catalogVoiceInputSummary,
-      icon: AppIcons.voice,
-      action: _backToChat,
-      // l10n:keep DSH Web plugin title aliases used for deep-link matching
-      web: const DshWebTarget(pluginItem: ['语音输入', 'Voice input']),
     ),
   ]),
   FeatureSection.localized((l10n) => l10n.catalogCommunitySharingSection, [
@@ -371,14 +352,6 @@ final featureSections = <FeatureSection>[
       icon: AppIcons.community,
       tile: FeatureKind.community,
       native: (_) => communityPage(),
-    ),
-    FeatureItem.localized(
-      id: 'ds-bot',
-      title: (_) => 'DS Bot',
-      summary: (l10n) => l10n.catalogBotSummary,
-      icon: AppIcons.bot,
-      requiresDsh: true,
-      native: (_) => const BotsPage(),
     ),
     FeatureItem.localized(
       id: 'share-profile',

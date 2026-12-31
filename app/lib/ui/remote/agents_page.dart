@@ -37,7 +37,7 @@ import '../../state/agent_known_state.dart';
 import '../../state/agent_live_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/model_channels_state.dart';
-import '../bots/bots_page.dart' show BotTag;
+import '../common/bot_tags.dart' show BotTag;
 import '../chat/agent/agent_mark.dart';
 import '../common/app_sheet.dart';
 import '../common/list_page_row.dart';

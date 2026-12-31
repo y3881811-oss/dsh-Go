@@ -21,14 +21,11 @@ import '../../l10n/l10n.dart';
 import '../common/expand_reveal.dart';
 import '../common/fluid_bits.dart';
 import '../common/smooth_size.dart';
-import '../fx/voice_glow/voice_beam.dart';
 import '../pets/pet_perch.dart';
-import '../settings/voice_settings_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'fullscreen_draft.dart';
-import 'voice/voice_controller.dart';
-import 'voice/voice_widgets.dart';
+import 'voice/voice_stub.dart';
 import 'widgets/quote_chip.dart' show ClosingTrayChild;
 
 /// The editor's line height, as a multiple of its font size.
@@ -531,7 +528,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
               ? SnackBarAction(
                   label: appL10n.nearbyChange,
                   onPressed: () =>
-                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const VoiceSettingsPage())),
+                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SizedBox.shrink())),
                 )
               : null,
         ),

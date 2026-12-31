@@ -9,9 +9,10 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/host_sessions.dart' show hostSessionsProvider;
+
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../state/agents_state.dart' show hostSessionsProvider;
 import '../../state/composer_insert.dart';
 import '../../state/workspaces_state.dart';
 import '../engine_settings/field_sheets.dart' show SheetActions;

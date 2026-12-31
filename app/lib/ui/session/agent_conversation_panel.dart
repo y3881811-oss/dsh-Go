@@ -46,7 +46,6 @@ import '../../state/hosts_state.dart';
 import '../../state/quick_panel_state.dart';
 import '../../state/session_search.dart' show folderLabel;
 import '../../state/workspaces_state.dart';
-import '../agents/agent_widgets.dart' show AgentRow;
 import '../chat/agent/agent_cards.dart' show AgentPlanWell;
 import '../chat/agent/agent_handoff_sheet.dart';
 import '../chat/agent/agent_history_sheet.dart';
@@ -62,6 +61,7 @@ import '../chat/run_info.dart' show formatClock, formatSpan, speedFigure, traces
 import '../chat/turn_summary.dart' show FileChange, sessionChangesOf;
 import '../chat/usage_sheet.dart' show formatPercent, formatTokens;
 import '../chat/widgets/live_clock.dart';
+import '../common/agent_row.dart';
 import '../common/fade_in.dart';
 import '../features/feature_format.dart' show formatWhen;
 import '../common/list_page_row.dart';

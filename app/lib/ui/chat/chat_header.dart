@@ -13,10 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desktop/platform.dart';
 import '../../l10n/l10n.dart';
-import '../../state/agents_state.dart' show headerAgentsProvider;
 import '../../state/header_schedule_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
-import '../agents/header_agents.dart';
 import '../hive/hive_key.dart';
 import '../common/fluid_bits.dart';
 import '../common/progressive_blur.dart';
@@ -28,6 +26,8 @@ import '../shell/adaptive/detail_panel_keys.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../plugins/native/native_header_actions.dart';
+import 'header_back.dart';
+export 'header_back.dart';
 import 'header_schedule.dart';
 import 'model_sheet.dart' show ModelChip;
 
@@ -67,7 +67,6 @@ class ChatHeader extends ConsumerStatefulWidget {
     this.back,
     this.onTitleTap,
     this.onNewChat,
-    this.onCall,
     this.scrolledUnder,
     this.dshSession = true,
     this.sessionId,
@@ -94,8 +93,6 @@ class ChatHeader extends ConsumerStatefulWidget {
   final VoidCallback? onTitleTap;
   final VoidCallback? onNewChat;
 
-  /// 「语音通话」 with this conversation; the key sits before 新对话's.
-  final VoidCallback? onCall;
 
   /// Whether content has scrolled under the bar, 0..1. Drives the top fade:
   /// at rest the page is one clean surface, the fade only appears once there is
@@ -245,10 +242,11 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                 titleFloor: titleFloor,
                 clockExtra: clockExtra,
                 children: [
-                  // A subagent conversation shows 「‹ 上级对话」 here.
-                  HeaderLeadSlot(
-                    back: widget.back,
-                    menu: !(chrome?.showsMenuKey ?? true)
+                  // A chat opened over another page shows its 「‹」; otherwise the drawer key.
+                  if (widget.back case final back?)
+                    _HeaderBackPill(label: back.label, onTap: back.onTap)
+                  else
+                    !(chrome?.showsMenuKey ?? true)
                         ? const SizedBox.shrink()
                         : SizedBox.square(
                             key: const ValueKey('chat-menu'),
@@ -265,7 +263,6 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                               ),
                             ),
                           ),
-                  ),
                   Semantics(
                     button: widget.onTitleTap != null,
                     hint: widget.onTitleTap == null ? null : l10n.chatViewChatDetails,
@@ -299,7 +296,7 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    _ChatHeaderTitle(widget.title, style: titleStyle, parent: widget.dshSession),
+                                    _ChatHeaderTitle(widget.title, style: titleStyle),
                                     _StatusLine(
                                       status: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -352,15 +349,12 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                       ),
                     ),
                   ),
-                  // The agents capsule, then the model chip (a subagent
-                  // conversation has no model chip). Flexible: the chip
+                  // The model chip (when there is one). Flexible: the chip
                   // takes the width this row gives it.
-                  HeaderTrailingSlot(
-                    trailing: switch (widget.trailing) {
-                      final trailing? => Flexible(child: _ChipSlot(child: trailing)),
-                      null => null,
-                    },
-                  ),
+                  if (widget.trailing case final trailing?) ...[
+                    const SizedBox(width: _trailingGap),
+                    Flexible(child: _ChipSlot(child: trailing)),
+                  ],
                   // 语音通话, then 新对话: it mirrors the menu key and is gone on
                   // the new-chat screen. On a wide window the key that unfolds
                   // 对话详情 follows them.
@@ -368,42 +362,19 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // 蜂巢, always here once there is one: the way back to everybody from any conversation.
-                      HeaderHiveKey(style: headerButtonStyle, gap: HeaderTrailingSlot.gap),
+                      HeaderHiveKey(style: headerButtonStyle, gap: _trailingGap),
                       NativeHeaderActions(
                         sessionId: widget.sessionId ?? (widget.dshSession ? ref.watch(currentSessionProvider) : null),
                         backend: widget.backend,
                         style: headerButtonStyle,
-                        gap: HeaderTrailingSlot.gap,
-                      ),
-                      SmoothSize(
-                        duration: AppMotion.of(context, AppMotion.quick),
-                        child: widget.onCall == null
-                            ? const SizedBox.shrink()
-                            : Padding(
-                                padding: const EdgeInsets.only(left: HeaderTrailingSlot.gap),
-                                child: SizedBox.square(
-                                  key: const ValueKey('chat-call'),
-                                  dimension: 44,
-                                  child: GlassSurface(
-                                    tier: GlassTier.chrome,
-                                    style: headerButtonStyle,
-                                    circle: true,
-                                    grouped: true,
-                                    onTap: widget.onCall,
-                                    child: Tooltip(
-                                      message: l10n.speechCallTile,
-                                      child: Center(child: Icon(AppIcons.call, size: 21, color: colors.onSurface)),
-                                    ),
-                                  ),
-                                ),
-                              ),
+                        gap: _trailingGap,
                       ),
                       SmoothSize(
                         duration: AppMotion.of(context, AppMotion.quick),
                         child: widget.onNewChat == null
                             ? const SizedBox.shrink()
                             : Padding(
-                                padding: const EdgeInsets.only(left: HeaderTrailingSlot.gap),
+                                padding: const EdgeInsets.only(left: _trailingGap),
                                 child: SizedBox.square(
                                   key: const ValueKey('chat-new-chat'),
                                   dimension: 44,
@@ -435,7 +406,8 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
 
   /// The pill's text inset, both sides ([HeaderScheduleCap.padding] on the
   /// right, where the clock goes).
-  static const _pillPadding = HeaderScheduleCap.padding;
+  static const _trailingGap = 8.0;
+const _pillPadding = HeaderScheduleCap.padding;
   static const _dot = 6.0;
   static const _dotGap = 5.0;
 
@@ -591,7 +563,7 @@ class _RenderHeaderRow extends RenderBox
         RenderBoxContainerDefaultsMixin<RenderBox, _HeaderRowParentData> {
   _RenderHeaderRow(this._titleFloor, this._clockExtra);
 
-  static const _gap = HeaderTrailingSlot.gap;
+  static const _gap = _trailingGap;
 
   double _titleFloor;
   set titleFloor(double value) {
@@ -899,25 +871,62 @@ class _RenderStatusLine extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
-/// 顶栏标题文字：开启 `AppMotion.textScramble` 时零抖动解码过渡，关闭时保持原 [HeaderTitleText]。
+
+/// 「‹ 标题」 in the header's lead slot.
+class _HeaderBackPill extends StatelessWidget {
+  const _HeaderBackPill({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      label: l10n.botsBackToParent(label),
+      excludeSemantics: true,
+      child: GlassSurface(
+        tier: GlassTier.chrome,
+        style: DshThemeStyle.of(context).headerGlass(Theme.of(context).colorScheme),
+        stadium: true,
+        grouped: true,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44, maxWidth: 132),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(AppIcons.back, size: 20, color: theme.colorScheme.onSurface),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 顶栏标题文字：开启 `AppMotion.textScramble` 时零抖动解码过渡。
 class _ChatHeaderTitle extends ConsumerWidget {
-  const _ChatHeaderTitle(this.title, {this.style, this.parent = true});
+  const _ChatHeaderTitle(this.title, {this.style});
 
   final String title;
   final TextStyle? style;
 
-  /// A subagent's chat shows its parent's name ([ChatHeader.dshSession]).
-  final bool parent;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!AppMotion.textScramble(context)) {
-      return HeaderTitleText(title, style: style);
+      return Text(title, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
     }
-    final sessionId = this.parent ? ref.watch(currentSessionProvider) : null;
-    final parent = sessionId == null ? null : ref.watch(headerAgentsProvider(sessionId)).parent;
-    final shown = parent?.label ?? title;
-    return TextScramble(shown, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
+    return TextScramble(title, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
   }
 }
 

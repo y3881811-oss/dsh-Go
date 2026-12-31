@@ -19,7 +19,6 @@ import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../runtime/local_footprint.dart';
 import '../../state/agent_backend_state.dart';
-import '../../state/bots_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/engine_control.dart';
 import '../../state/hosts_state.dart';
@@ -32,10 +31,7 @@ import '../../state/slim_mode_state.dart';
 import '../../state/read_list_cache.dart';
 import '../../state/read_list_identity.dart';
 import '../../state/workspaces_state.dart';
-import '../bots/bots_page.dart' show BotsPage, UnreadBadge;
 import '../chat/media/media_format.dart' show chatTitleShown;
-import '../companion/companion_drawer_row.dart';
-import '../companion/companion_page.dart';
 import '../common/app_sheet.dart';
 import '../common/empty_view.dart';
 import '../common/pressable.dart';
@@ -169,9 +165,7 @@ class SessionsDrawer extends ConsumerWidget {
     // read-only list it is keeping on screen meanwhile.
     final switcher =
         ref.watch(workspacesProvider.select((s) => s.ready)) || ref.watch(drawerScopeProvider)?.readOnly == true;
-    // 精简模式: her row goes with her room, and 模式 with the last mode besides 工作
-    // (网页界面 is still in 设置 › 界面).
-    final companion = ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.companion)));
+    // 精简模式: 模式 with the last mode besides 工作 (网页界面 is still in 设置 › 界面).
     final modes = ref.watch(slimModeProvider.select((s) => s.modes.length > 1));
     final top = <Widget>[
       AnimatedSwitcher(
@@ -230,15 +224,6 @@ class SessionsDrawer extends ConsumerWidget {
       ),
       // Whose conversations the list below is.
       AgentEngineBar(onLeave: onClose),
-      // 伙伴小屋 has a fixed place here, whatever list or host is showing.
-      if (companion)
-        CompanionDrawerRow(
-          onTap: () {
-            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CompanionPage(sections: true)));
-            // Close once the page covers us, so "back" lands on the chat.
-            Future<void>.delayed(AppMotion.slow, onClose);
-          },
-        ),
       if (!selecting) NativeDrawerShortcuts(onClose: onClose),
       // The workspace switcher (once the host's workspace list has
       // arrived) and the list's options, then the status filters. With no
@@ -554,11 +539,7 @@ class DrawerSessionList extends ConsumerWidget {
       }
       return const _SkeletonList();
     }
-    // DS Bot's conversations (its Bots' chats, groups, members' sessions)
-    // fold into one row that opens the Bot pages.
-    final botReady = ref.watch(dsBotProvider.select((s) => s.ready));
-    final showBots = scope.bots.isNotEmpty || (workspace == null && botReady);
-    if (scope.sessions.isEmpty && !showBots && ref.watch(drawerViewProvider).folders.isEmpty) {
+    if (scope.sessions.isEmpty && ref.watch(drawerViewProvider).folders.isEmpty) {
       if (scope.readOnly) return _Centered(child: Text(readListStatusText(scope.status)));
       return workspace == null ? const _EmptyState() : const _WorkspaceEmptyState();
     }
@@ -566,16 +547,6 @@ class DrawerSessionList extends ConsumerWidget {
       now: now,
       onNewChat: onClose,
       readOnly: scope.readOnly,
-      leading: showBots
-          ? DsBotDrawerRow(
-              running: scope.bots.any((s) => s.running),
-              onTap: () {
-                Navigator.of(context).push(BotsPage.route());
-                // Close once the page covers us, so "back" lands on the chat.
-                Future<void>.delayed(AppMotion.slow, onClose);
-              },
-            )
-          : null,
       onOpen: (id) {
         if (ref.read(readListIdentityProvider) != identity ||
             ref.read(drawerScopeProvider)?.sessions.any((s) => s.sessionId == id) != true) {
@@ -798,74 +769,6 @@ class _SessionPluginActionGroups extends ConsumerWidget {
               if (owner?.isCurrent(ref) != false) onPick(action);
             }
           : null,
-    );
-  }
-}
-
-/// DS Bot's conversations as one row above the list: the glyph on the 20
-/// text line, 「DS Bot」, then a breathing dot while a Bot works and the
-/// unread count. Opens the Bot pages.
-class DsBotDrawerRow extends ConsumerWidget {
-  const DsBotDrawerRow({super.key, required this.running, required this.onTap});
-
-  final bool running;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final unread = ref.watch(dsBotInboxProvider.select((i) => i.total));
-    final shape = Squircle.border(AppShape.md);
-    return Semantics(
-      button: true,
-      label: [
-        'DS Bot',
-        if (running) l10n.shellCurrentlyRunning,
-        if (unread > 0) l10n.shellUnreadCount(unread),
-      ].join(l10n.shellSemanticsSeparator),
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Pressable(
-        scale: 0.985,
-        behavior: HitTestBehavior.translucent,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            splashFactory: rowSplash(context),
-            customBorder: shape,
-            child: SizedBox(
-              height: 44,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  children: [
-                    Icon(AppIcons.bot, size: 20, color: scheme.onSurfaceVariant),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'DS Bot',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontSize: 15,
-                          height: 1.4,
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    if (running) ...[const SizedBox(width: 10), const StatusDot(tone: StatusTone.busy, size: 7)],
-                    if (unread > 0) ...[const SizedBox(width: 10), UnreadBadge(unread)],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

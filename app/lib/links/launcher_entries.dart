@@ -11,7 +11,6 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../companion/companion_agent_phone_tools.dart' show companionPhoneWindow;
 import '../l10n/l10n.dart';
 import '../state/connection_state.dart';
 import '../state/hosts_state.dart';
@@ -32,18 +31,10 @@ sealed class LauncherEntry {
     final draftId = raw['draftId'];
     final taskId = raw['taskId'];
     final taskRev = raw['taskRev'];
-    final companion = companionPhoneWindow(sessionId is String ? sessionId : null);
     return switch (raw['kind']) {
       'new' => NewChatEntry(text: text),
       'voice' => NewChatEntry(voice: true, text: text),
-      'companion_assistant' => CompanionAssistantEntry(
-        page: raw['page'] is String ? raw['page'] as String : null,
-        returnToApp: raw['returnToApp'] == true,
-      ),
       'screenshot' when path is String && path.startsWith('/') && !path.contains('\u0000') => ScreenshotEntry(path),
-      // A companion phone task's way back comes on its own session id: she is
-      // no conversation in the chat.
-      'chat' when companion != null => OpenCompanionEntry(room: companion == 'room'),
       'chat' when draftId != null && ((host != null && host != HostRef.local.encode()) ||
           draftId is! String || !_draftUuid.hasMatch(draftId)) => null,
       'chat' when sessionId is String && sessionId.isNotEmpty => OpenChatEntry(
@@ -51,9 +42,6 @@ sealed class LauncherEntry {
         sessionId,
         draftId: draftId as String?,
       ),
-      'companion_task'
-          when taskId is String && taskId.isNotEmpty && !taskId.contains('\u0000') && taskRev is int && taskRev > 0 =>
-        OpenCompanionTaskEntry(taskId, taskRev),
       _ => null,
     };
   }

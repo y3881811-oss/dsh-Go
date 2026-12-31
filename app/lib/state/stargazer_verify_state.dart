@@ -6,7 +6,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../companion/social/social_identity.dart';
 import '../update/update_config.dart' show updateRepo;
 import '../whale_island/whale_island_client.dart';
 import '../workshop/workshop_models.dart';
@@ -49,12 +48,8 @@ final stargazerRepoCheckProvider = Provider<StargazerRepoCheck>((_) {
 final whaleIslandClaimProvider = Provider<WhaleIslandClaimCheck>((_) {
   return (ref, token) async {
     final client = ref.read(whaleIslandClientProvider);
-    final identityState = ref.read(socialIdentityProvider);
-    if (identityState.hasError && !identityState.isLoading) {
-      ref.invalidate(socialIdentityProvider);
-    }
-    final identity = await ref.read(socialIdentityProvider.future);
-    return client.claim(token, fishId: identity.fishId);
+    // Companion social identity is gone; claim without one.
+    return client.claim(token, fishId: '');
   };
 });
 

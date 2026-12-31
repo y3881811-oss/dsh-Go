@@ -13,7 +13,7 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/connection_state.dart';
-import '../bots/bot_sheets.dart' show confirmDelete;
+import '../common/confirm_delete.dart' show confirmDelete;
 import '../chat/agent/agent_mark.dart';
 import '../common/app_sheet.dart';
 import '../common/capsule_chip.dart';

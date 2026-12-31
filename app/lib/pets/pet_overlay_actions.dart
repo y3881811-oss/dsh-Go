@@ -15,7 +15,6 @@ import '../state/connection_state.dart';
 import '../state/hosts_state.dart';
 import '../state/notify_state.dart';
 import '../state/sessions_state.dart';
-import '../voice/voice_model_assets.dart';
 import 'overlay_channel.dart';
 import 'pet_signals.dart';
 import 'pet_state.dart';
@@ -238,7 +237,7 @@ class PetOverlayActions {
         return null;
       }
       final model = catalog?.providers
-          .where((p) => p.id == voiceModelProviderId && p.location == 'host-local' && p.usable)
+          .where((p) => p.id == 'sensevoice-local' && p.location == 'host-local' && p.usable)
           .firstOrNull;
       return model == null ? null : (client, catalog!, generation);
     } catch (_) {
@@ -253,7 +252,7 @@ class PetOverlayActions {
       return {'problem': appL10n.chatVoiceNotHeard};
     }
     try {
-      final result = await voice.$1.transcribe(wav, providerId: voiceModelProviderId, language: voice.$2.language);
+      final result = await voice.$1.transcribe(wav, providerId: 'sensevoice-local', language: voice.$2.language);
       if (!ref.mounted ||
           !identical(ref.read(localConnectionProvider).value?.client, voice.$1) ||
           !identical(voice.$3, voice.$1.mux.generation)) {

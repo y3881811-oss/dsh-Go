@@ -12,14 +12,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/adaptive_layout_state.dart';
-import '../../state/agents_state.dart';
 import '../../state/app_notes.dart';
 import '../../state/chat_reveal.dart';
 import '../../state/chat_state.dart';
 import '../../state/features_state.dart';
 import '../../state/session_detail_state.dart';
 import '../../state/usage_state.dart';
-import '../agents/agent_widgets.dart';
 import '../chat/chat_header.dart';
 import '../chat/diff_page.dart';
 import '../chat/run_info.dart';
@@ -91,57 +89,6 @@ class _DetailItems<T extends ChatItem> {
 List<ToolChatItem> watchToolItems(WidgetRef ref, String sessionId) =>
     ref.watch(chatProvider(sessionId).select((s) => _DetailItems(s.items.whereType<ToolChatItem>()))).items;
 
-/// Whether [items] show this conversation having sent out a subagent.
-bool dispatchedSubagents(Iterable<ChatItem> items) =>
-    items.whereType<ToolChatItem>().any((t) => toolKindOf(t) == ToolKind.agent);
-
-/// The whole conversation's details (a detail page): the head carries the
-/// title and a few figures, with a row of capsule tabs under it, swiped
-/// between. The head fades out on scroll and the title moves into the bar.
-///
-/// On a phone it is a page, not a right-side drawer: a right-swipe drawer would
-/// fight the conversation drawer's gesture on the left. Wider windows change
-/// the form ([SessionDetailMode]), not the tabs or their content; all three
-/// forms share one current tab ([sessionDetailTabProvider]). Always open it
-/// through [open]. 子代理 shows once the conversation has dispatched subagents,
-/// or when opened from a subagent entry; 后台 once it has background jobs, or
-/// when opened on it.
-class SessionDetailPage extends ConsumerStatefulWidget {
-  const SessionDetailPage({super.key, required this.sessionId, this.initialTab, this.mode = SessionDetailMode.page});
-
-  /// 对话详情 beside the chat.
-  const SessionDetailPage.panel({super.key, required this.sessionId})
-    : initialTab = null,
-      mode = SessionDetailMode.panel;
-
-  final String sessionId;
-
-  /// Null: 轨迹 on a page; the shared tab in the sheet and the panel.
-  final SessionTab? initialTab;
-  final SessionDetailMode mode;
-
-  static Route<void> route(String sessionId, {SessionTab initialTab = SessionTab.trajectory}) =>
-      MaterialPageRoute<void>(
-        builder: (_) => SessionDetailPage(sessionId: sessionId, initialTab: initialTab),
-      );
-
-  /// Opens 对话详情 in the window's form: the panel beside the chat (shown,
-  /// or folded when [toggle] and it already shows), the wide sheet, or a
-  /// page. [tab] picks the tab. Returns the form it took.
-  static DetailPresentation open(BuildContext context, String sessionId, {SessionTab? tab, bool toggle = false}) =>
-      openAdaptiveDetail(
-        context,
-        sessionId: sessionId,
-        tab: tab,
-        toggle: toggle,
-        page: (_) => SessionDetailPage(sessionId: sessionId, initialTab: tab),
-        sheet: (_) => SessionDetailPage(sessionId: sessionId, initialTab: tab, mode: SessionDetailMode.sheet),
-      );
-
-  @override
-  ConsumerState<SessionDetailPage> createState() => _SessionDetailPageState();
-}
-
 class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with TickerProviderStateMixin {
   static const _pageBarHeight = 56.0;
   static const _tabsHeight = 52.0;
@@ -168,16 +115,12 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
   void initState() {
     super.initState();
     final items = ref.read(chatProvider(widget.sessionId)).items;
-    final delegated = dispatchedSubagents(items) || ref.read(subagentLineageProvider(widget.sessionId)).isNotEmpty;
     final SessionTab initial =
         widget.initialTab ??
         (_mode == SessionDetailMode.page ? SessionTab.trajectory : ref.read(sessionDetailTabProvider));
     _baseTabs = [
       for (final tab in SessionTab.values)
-        if (tab != SessionTab.plugins &&
-            tab != SessionTab.jobs &&
-            (tab != SessionTab.subagents || delegated || initial == SessionTab.subagents))
-          tab,
+        if (tab != SessionTab.plugins && tab != SessionTab.jobs && tab != SessionTab.subagents) tab,
     ];
     // Asked for, or the chat has jobs; a tab remembered from another chat is neither.
     _jobs =
@@ -1619,110 +1562,6 @@ class SubagentsTab extends ConsumerWidget {
 
   final String sessionId;
 
-  void _open(BuildContext context, WidgetRef ref, SubagentNode node) {
-    selectSubagent(ref, node.address);
-    Navigator.of(context).popUntil((route) => route.isFirst);
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final dsh = DshColors.of(context);
-    final nodes = ref.watch(subagentLineageProvider(sessionId));
-    final calls = ref
-        .watch(
-          chatProvider(sessionId).select(
-            (s) => _DetailItems(s.items.whereType<ToolChatItem>().where((item) => toolKindOf(item) == ToolKind.agent)),
-          ),
-        )
-        .items
-        .reversed
-        .toList();
-    final turns = ref.watch(chatProvider(sessionId).select((s) => s.turns));
-    if (calls.isEmpty && nodes.isEmpty) {
-      return _Empty(l10n.hubSessionNoSubagents, tile: FeatureKind.subagents);
-    }
-    TraceSpan? spanOf(String callId) {
-      for (final trace in turns) {
-        for (final span in trace.spans) {
-          if (span.callId == callId && span.kind != TraceKind.approval) {
-            return span;
-          }
-        }
-      }
-      return null;
-    }
-
-    int? turnOf(String callId) {
-      for (final trace in turns) {
-        if (trace.spans.any((s) => s.callId == callId)) return trace.turn;
-      }
-      return null;
-    }
-
-    return ListView(
-      padding: _listPadding(context),
-      children: [
-        if (nodes.isNotEmpty) ...[
-          SubagentTreeCard(title: lineageTitle(nodes), nodes: nodes, onOpen: (node) => _open(context, ref, node)),
-          if (calls.isNotEmpty) const SizedBox(height: 24),
-        ],
-        if (calls.isNotEmpty)
-          ListPageCard(
-            title: nodes.isEmpty ? null : l10n.hubSessionDelegations,
-            children: [
-              for (final (i, call) in calls.indexed)
-                FadeSlideIn(
-                  index: i,
-                  child: Builder(
-                    builder: (context) {
-                      final view = viewOfSpan(
-                        TraceSpan(
-                          kind: TraceKind.tool,
-                          step: 0,
-                          seq: call.seq ?? 0,
-                          start: DateTime(0),
-                          callId: call.callId,
-                          toolName: call.name,
-                          arguments: call.arguments,
-                        ),
-                        call,
-                      );
-                      final span = spanOf(call.callId);
-                      final turn = turnOf(call.callId);
-                      final status = switch (call.status) {
-                        _ when view.phoneResult != null => view.phoneResult!.word,
-                        ToolStatus.succeeded => l10n.commonCompleted,
-                        ToolStatus.failed => l10n.commonFailed,
-                        ToolStatus.cancelled => l10n.commonCancelled,
-                        ToolStatus.denied => l10n.commonDeclined,
-                        _ => l10n.commonInProgress,
-                      };
-                      return ListPageRow(
-                        leading: ToolGlyph(name: call.name, size: 24),
-                        title: view.summary.isEmpty ? view.verb : view.summary,
-                        subtitle: [
-                          view.verb,
-                          status,
-                          if (span?.duration case final d?) formatSpan(d),
-                          if (turn != null) l10n.hubSessionTurn(turn),
-                        ].join(' · '),
-                        subtitleColor: call.status == ToolStatus.failed && (view.phoneResult?.isFault ?? true)
-                            ? dsh.danger
-                            : null,
-                        chevron: span != null && turn != null,
-                        onTap: span == null || turn == null
-                            ? null
-                            : () =>
-                                  Navigator.of(context)
-                                      .push(StepDetailPage.route(sessionId: sessionId, turn: turn, span: span)),
-                      );
-                    },
-                  ),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => const SizedBox.shrink();
 }

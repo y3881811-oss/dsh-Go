@@ -9,7 +9,7 @@ import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/agent_backend_state.dart';
 import '../../../state/model_channels_state.dart';
-import '../../bots/bot_sheets.dart' show confirmDelete;
+import '../../common/confirm_delete.dart' show confirmDelete;
 import '../model_channel_page.dart';
 import 'channel_bits.dart';
 
