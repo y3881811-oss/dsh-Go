@@ -28,7 +28,7 @@
 团队让同一段主对话里的多个智能体分工，共用一个任务板记录各自负责的内容与进度。
 
 <!-- nav: chatChats,catalogAllFeatures,catalogAgentTeam -->
-`对话列表 › 全部功能 › 智能体团队` · [打开](dshgo://open/agent-team)
+`对话列表 › 全部功能 › 智能体团队`
 
 页面分**成员**、**任务**、**消息**三栏：
 

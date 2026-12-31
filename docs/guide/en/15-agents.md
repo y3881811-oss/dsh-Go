@@ -28,7 +28,7 @@ A subagent conversation is titled with its assigned task; the top-left back butt
 A team lets multiple agents in one lead chat divide work on a shared task board.
 
 <!-- nav: chatChats,catalogAllFeatures,catalogAgentTeam -->
-`Chats › All features › Agent team` · [Open](dshgo://open/agent-team)
+`Chats › All features › Agent team`
 
 The page has three tabs — **Members**, **Tasks** and **Messages**:
 
