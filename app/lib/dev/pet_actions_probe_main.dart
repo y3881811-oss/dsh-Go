@@ -25,6 +25,7 @@ import '../state/hosts_state.dart';
 import '../state/notify_state.dart';
 import '../state/sessions_state.dart';
 import '../voice/voice_bridge.dart';
+import '../state/voice_state.dart';
 
 const probeHost = HostRef.ssh('pet-probe');
 const probeSession = 'probe-existing';

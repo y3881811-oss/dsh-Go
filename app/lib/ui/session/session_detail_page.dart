@@ -89,6 +89,42 @@ class _DetailItems<T extends ChatItem> {
 List<ToolChatItem> watchToolItems(WidgetRef ref, String sessionId) =>
     ref.watch(chatProvider(sessionId).select((s) => _DetailItems(s.items.whereType<ToolChatItem>()))).items;
 
+class SessionDetailPage extends ConsumerStatefulWidget {
+  const SessionDetailPage({super.key, required this.sessionId, this.initialTab, this.mode = SessionDetailMode.page});
+
+  /// 对话详情 beside the chat.
+  const SessionDetailPage.panel({super.key, required this.sessionId})
+    : initialTab = null,
+      mode = SessionDetailMode.panel;
+
+  final String sessionId;
+
+  /// Null: 轨迹 on a page; the shared tab in the sheet and the panel.
+  final SessionTab? initialTab;
+  final SessionDetailMode mode;
+
+  static Route<void> route(String sessionId, {SessionTab initialTab = SessionTab.trajectory}) =>
+      MaterialPageRoute<void>(
+        builder: (_) => SessionDetailPage(sessionId: sessionId, initialTab: initialTab),
+      );
+
+  /// Opens 对话详情 in the window's form: the panel beside the chat (shown,
+  /// or folded when [toggle] and it already shows), the wide sheet, or a
+  /// page. [tab] picks the tab. Returns the form it took.
+  static DetailPresentation open(BuildContext context, String sessionId, {SessionTab? tab, bool toggle = false}) =>
+      openAdaptiveDetail(
+        context,
+        sessionId: sessionId,
+        tab: tab,
+        toggle: toggle,
+        page: (_) => SessionDetailPage(sessionId: sessionId, initialTab: tab),
+        sheet: (_) => SessionDetailPage(sessionId: sessionId, initialTab: tab, mode: SessionDetailMode.sheet),
+      );
+
+  @override
+  ConsumerState<SessionDetailPage> createState() => _SessionDetailPageState();
+}
+
 class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with TickerProviderStateMixin {
   static const _pageBarHeight = 56.0;
   static const _tabsHeight = 52.0;

@@ -131,6 +131,8 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
         (selection == null ||
             (generation == _entryGeneration && ref.read(currentSessionProvider.notifier).selectionRevision == selection));
     switch (entry) {
+      case CompanionAssistantEntry():
+        break;
       case NewChatEntry(:final voice, :final text):
         // The microphone opens only for an app on screen; the shortcut's
         // intent can arrive a beat before Flutter hears it is resumed.

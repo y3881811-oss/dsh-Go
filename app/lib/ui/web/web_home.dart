@@ -350,6 +350,8 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
   Future<void> _onEntry(LauncherEntry entry) async {
     final generation = ++_entryGeneration;
     switch (entry) {
+      case CompanionAssistantEntry():
+        break;
       case NewChatEntry(:final text):
         // Dictation is the native composer's; Siri's supplied text still
         // belongs in the web composer, without sending it.

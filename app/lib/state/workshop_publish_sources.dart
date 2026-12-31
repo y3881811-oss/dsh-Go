@@ -91,7 +91,7 @@ class WorkshopPublishSource {
   const WorkshopPublishSource({required this.kind, required this.localId,
     this.name, this.titleZh, this.titleEn, this.description, this.tags = const [],
     this.suggestedCategory, this.suggestedTags = const [],
-    this.author, this.license, this.source, this.preview, this.library, this.store, this.themeLibrary});
+    this.author, this.license, this.source, this.preview, this.library, this.themeLibrary});
 
   factory WorkshopPublishSource.fromThemePack(ThemePack pack, {ThemeLibrary? themeLibrary}) {
     final inferred = inferThemeTaxonomy(pack);

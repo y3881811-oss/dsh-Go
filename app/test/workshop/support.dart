@@ -86,6 +86,11 @@ Map<String, List<int>> workshopRuntime() => {
   'runtime/shaders/test.vert': utf8.encode('test shader'),
 };
 
+String runtimeDigest(Map<String, String> sha256ByName) {
+  final names = sha256ByName.keys.toList()..sort();
+  return sha256.convert(utf8.encode([for (final n in names) '$n\u0000${sha256ByName[n]}\n'].join())).toString();
+}
+
 String workshopRuntimeDigest() => runtimeDigest({for (final e in workshopRuntime().entries) e.key: sha256.convert(e.value).toString()});
 
 Map<String, List<int>> workshopCharacter({String name = 'Private name', int moc = 6}) => {

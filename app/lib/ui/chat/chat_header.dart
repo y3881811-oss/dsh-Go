@@ -407,7 +407,7 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
   /// The pill's text inset, both sides ([HeaderScheduleCap.padding] on the
   /// right, where the clock goes).
   static const _trailingGap = 8.0;
-const _pillPadding = HeaderScheduleCap.padding;
+  static const _pillPadding = HeaderScheduleCap.padding;
   static const _dot = 6.0;
   static const _dotGap = 5.0;
 
@@ -563,7 +563,7 @@ class _RenderHeaderRow extends RenderBox
         RenderBoxContainerDefaultsMixin<RenderBox, _HeaderRowParentData> {
   _RenderHeaderRow(this._titleFloor, this._clockExtra);
 
-  static const _gap = _trailingGap;
+  static const _gap = _ChatHeaderState._trailingGap;
 
   double _titleFloor;
   set titleFloor(double value) {

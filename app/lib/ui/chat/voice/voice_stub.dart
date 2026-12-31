@@ -24,6 +24,7 @@ abstract class VoiceInputController implements Listenable {
   double get level;
   VoiceEngine get engine;
   VoiceBridge get bridge;
+  void Function(VoiceMessage message)? get onMessage;
   set onMessage(void Function(VoiceMessage message)? value);
   void ensureFresh();
   Future<void> start({bool hold = false});
