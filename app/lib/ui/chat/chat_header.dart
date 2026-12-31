@@ -349,12 +349,19 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                       ),
                     ),
                   ),
-                  // The model chip (when there is one). Flexible: the chip
-                  // takes the width this row gives it.
-                  if (widget.trailing case final trailing?) ...[
-                    const SizedBox(width: _trailingGap),
-                    Flexible(child: _ChipSlot(child: trailing)),
-                  ],
+                  // The model chip (when there is one), always the third
+                  // child of the row. Flexible: the chip takes the width this
+                  // row gives it.
+                  if (widget.trailing case final trailing?)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(width: _trailingGap),
+                        Flexible(child: _ChipSlot(child: trailing)),
+                      ],
+                    )
+                  else
+                    const SizedBox.shrink(),
                   // 语音通话, then 新对话: it mirrors the menu key and is gone on
                   // the new-chat screen. On a wide window the key that unfolds
                   // 对话详情 follows them.
