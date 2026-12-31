@@ -12,3 +12,4 @@ test/share/share_card_golden_test.dart
 test/terminal/terminal_geometry_test.dart
 test/terminal/terminal_golden_test.dart
 test/terminal/terminal_page_test.dart
+test/runtime/android_background_turns_test.dart

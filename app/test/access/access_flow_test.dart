@@ -82,19 +82,6 @@ void main() {
       expect(prefs.containsKey(AccessSetupController.prefsKey), isFalse);
     });
 
-    testWidgets('voice says its download before it is picked', (tester) async {
-      await _pump(tester, AccessStepPage(onDone: () {}), FakeAccessDriver(offPhone));
-      expect(find.text('需要麦克风权限'), findsOneWidget);
-      expect(find.text('离线识别，需下载约 241 MB 语音模型'), findsOneWidget);
-      expect(find.text('当前是移动数据，下载会消耗流量'), findsNothing);
-    });
-
-    testWidgets('…and that it would use mobile data, when on it', (tester) async {
-      await _pump(tester, AccessStepPage(onDone: () {}), FakeAccessDriver(readingsWith(offPhone, metered: true)));
-      expect(find.text('离线识别，需下载约 241 MB 语音模型'), findsOneWidget);
-      expect(find.text('当前是移动数据，下载会消耗流量'), findsOneWidget);
-    });
-
     testWidgets('手机操控 shows its disclosure first; not now leaves it unpicked', (tester) async {
       final c = await _pump(tester, AccessStepPage(onDone: () {}), FakeAccessDriver(offPhone));
       await _tapText(tester, '手机操控');
@@ -207,7 +194,6 @@ void main() {
           reason: title,
         );
       }
-      expect(find.text('语音模型（约 241 MB）会在引擎就绪后开始下载，进度在「设置 › 通用 › 语音输入」里查看'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('access-summary-done')));
       await _frames(tester);

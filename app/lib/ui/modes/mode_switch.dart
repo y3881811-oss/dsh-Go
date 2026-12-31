@@ -138,6 +138,7 @@ class ModeSheet extends ConsumerWidget {
                       ),
                     ],
                   ),
+                  if (modes.length > 1)
                   SheetGroup(
                     margin: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
                     children: [

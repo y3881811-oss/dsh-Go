@@ -931,7 +931,10 @@ class _ChatHeaderTitle extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!AppMotion.textScramble(context)) {
-      return Text(title, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
+      return FluidTextSwap(
+        value: title,
+        child: Text(title, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+      );
     }
     return TextScramble(title, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
   }
