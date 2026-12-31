@@ -15,7 +15,6 @@ import 'dev/frame_probe.dart';
 import 'diagnostics/app_error_log.dart';
 import 'feel/feel.dart';
 import 'launch/launch_state.dart';
-import 'links/page_links.dart' show registerPageLink;
 import 'runtime/local_paths.dart';
 import 'state/agent_backend_state.dart' show AgentBackendChoiceController;
 import 'state/hosts_state.dart' show HostRef;

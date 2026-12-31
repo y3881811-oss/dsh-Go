@@ -351,6 +351,8 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
     final generation = ++_entryGeneration;
     switch (entry) {
       case CompanionAssistantEntry():
+      case OpenCompanionEntry():
+      case OpenCompanionTaskEntry():
         break;
       case NewChatEntry(:final text):
         // Dictation is the native composer's; Siri's supplied text still

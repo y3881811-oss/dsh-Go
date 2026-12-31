@@ -103,7 +103,6 @@ import '../workspace/workspaces_page.dart';
 import 'balance_widgets.dart';
 import 'chat_chrome.dart';
 import 'chat_header.dart';
-import 'header_back.dart';
 import 'chat_list.dart';
 import 'composer.dart';
 import 'composer_toast.dart';
@@ -1814,6 +1813,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final sessionId = ref.watch(currentSessionProvider);
+    final readOnly = false;
     final connAsync = ref.watch(activeConnectionProvider);
     final conn = connAsync.value;
     final host = ref.watch(activeHostProvider);
@@ -2027,8 +2027,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final workspace =
         ref.watch(selectedWorkspaceProvider) ?? (newChat ? ref.watch(recentWorkspaceForNewChatProvider) : null);
     final inHostDefault = newChat && workspace == null && ref.watch(newChatInHostDefaultProvider);
-    // Messages are always writable: subagents and one-shot reads are removed.
-    const readOnly = false;
     // A dev server still running after the turn: said under the title, as DSH Web's header does.
     final liveJobs = sessionId == null
         ? 0
@@ -2098,7 +2096,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final composerPills = _composerPills(
       sessionId,
       autoApprove: chat?.autoApprove ?? false,
-      generate: readOnly ? null : generate,
+      generate: generate,
       risk: !pillsBesideStrip,
     );
     final headerHeight = ChatChrome.headerHeightOf(context, typing: typing);
@@ -2185,9 +2183,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                       )
                     : ChatTextScale(
                         child: MediaCardActions(
-                          regenerate: readOnly ? null : (meta) => unawaited(_regenerateMedia(sessionId, meta)),
-                          revise: readOnly || !mediaReady ? null : _reviseMedia,
-                          edit: readOnly || !mediaEdit
+                          regenerate: (meta) => unawaited(_regenerateMedia(sessionId, meta)),
+                          revise: !mediaReady ? null : _reviseMedia,
+                          edit: !mediaEdit
                               ? null
                               : (meta, item) => unawaited(_reuseMedia(sessionId, meta, item, video: false)),
                           makeVideo: readOnly || !mediaVideo
@@ -2217,9 +2215,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                   onSendNow: _sendNow,
                                   onEditPrompt: _compose,
                                   onResend: _resend,
-                                  onQuote: readOnly ? null : (passage) => _quote(sessionId, passage),
+                                  onQuote: (passage) => _quote(sessionId, passage),
                                   onToast: _composerToast,
-                                  onSwitchModel: readOnly ? null : _switchModel,
+                                  onSwitchModel: _switchModel,
                                 ),
                               ),
                             ),
@@ -2490,10 +2488,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                         ),
                       ),
                     ),
-                  if (readOnly)
-                    const ReadOnlyBar()
-                  else
-                    PetCover(
+                  PetCover(
                       active:
                           _sendToolbar != null &&
                           connected &&

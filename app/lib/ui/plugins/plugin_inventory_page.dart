@@ -391,7 +391,6 @@ class InventorySheet extends ConsumerWidget {
             l10n: l10n,
           )
         : item.title;
-    final connection = ref.watch(activeConnectionProvider);
     final facts = <(String, String)>[
       if (item.source case final source?) (l10n.pluginsSource, source),
       if (item.version case final version?) (l10n.commonVersion, version),

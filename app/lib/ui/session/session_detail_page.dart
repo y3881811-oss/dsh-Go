@@ -22,7 +22,6 @@ import '../chat/chat_header.dart';
 import '../chat/diff_page.dart';
 import '../chat/run_info.dart';
 import '../chat/step_detail_page.dart';
-import '../chat/tool_view.dart' show PhoneResultText;
 import '../chat/trajectory_sheet.dart';
 import '../chat/turn_summary.dart';
 import '../chat/usage_sheet.dart';
@@ -32,7 +31,6 @@ import '../chat/widgets/live_clock.dart';
 import '../common/app_sheet.dart' show SheetIconButton, kSheetGutter;
 import '../common/empty_view.dart';
 import '../common/expand_reveal.dart';
-import '../common/feature_tile.dart';
 import '../common/fade_in.dart';
 import '../common/list_page_row.dart';
 import '../common/page_hero.dart';
@@ -40,7 +38,6 @@ import '../common/segmented_pill.dart';
 import '../common/sheet_title_bar.dart';
 import '../common/side_insets.dart';
 import '../common/status_chip.dart';
-import '../common/tool_glyph.dart';
 import '../features/feature_format.dart' show formatWhen;
 import '../features/jobs_page.dart' show JobCards;
 import '../plugins/seats/session_plugins_tab.dart';
@@ -150,7 +147,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
   @override
   void initState() {
     super.initState();
-    final items = ref.read(chatProvider(widget.sessionId)).items;
     final SessionTab initial =
         widget.initialTab ??
         (_mode == SessionDetailMode.page ? SessionTab.trajectory : ref.read(sessionDetailTabProvider));
@@ -762,14 +758,12 @@ class GlassSegments extends StatelessWidget {
 /// A tab's empty state: a graphic and a sentence (plus a line of detail),
 /// centred a little above the middle.
 class _Empty extends StatelessWidget {
-  const _Empty(this.title, {this.icon = AppIcons.empty, this.tile, this.message});
+  const _Empty(this.title, {this.icon = AppIcons.empty, this.message});
 
   final String title;
   final String? message;
   final IconData icon;
 
-  /// The feature's own graphic instead of [icon].
-  final FeatureKind? tile;
 
   @override
   Widget build(BuildContext context) => Align(
@@ -778,10 +772,6 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 24),
       child: EmptyView(
         icon: icon,
-        art: switch (tile) {
-          final kind? => FeatureTile(kind, size: FeatureTile.empty),
-          null => null,
-        },
         title: title,
         message: message,
       ),

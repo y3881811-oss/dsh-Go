@@ -29,8 +29,6 @@ sealed class LauncherEntry {
     final text = raw['text'] is String ? raw['text'] as String : '';
     final path = raw['path'];
     final draftId = raw['draftId'];
-    final taskId = raw['taskId'];
-    final taskRev = raw['taskRev'];
     return switch (raw['kind']) {
       'new' => NewChatEntry(text: text),
       'voice' => NewChatEntry(voice: true, text: text),

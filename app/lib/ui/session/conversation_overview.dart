@@ -255,18 +255,18 @@ class _Title extends ConsumerWidget {
       ref.watch(chatProvider(sessionId).select((s) => s.title)),
       listed,
     ].map((t) => t?.trim()).firstWhere((t) => t?.isNotEmpty ?? false, orElse: () => null);
-    const readOnly = false;
+    final readOnly = false;
     final turns = ref.watch(chatProvider(sessionId).select((s) => s.turns));
     final running = turns.any((t) => t.running);
     final shown = title ?? l10n.commonNewChat;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Semantics(
-        button: !readOnly,
-        hint: readOnly ? null : l10n.shellRenameChat,
+        button: true,
+        hint: l10n.shellRenameChat,
         child: InkWell(
           key: const ValueKey('overview-title'),
-          onTap: readOnly ? null : () => unawaited(_rename(context, ref, title ?? '')),
+          onTap: () => unawaited(_rename(context, ref, title ?? '')),
           customBorder: Squircle.border(AppShape.md),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
@@ -570,7 +570,6 @@ class _Basics extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    const readOnly = false;
     final model = ref.watch(chatProvider(sessionId).select((s) => s.model));
     final catalog = ref.watch(currentModelCatalogProvider);
     final effective = model ?? catalog?.defaultSelection;

@@ -136,7 +136,6 @@ void main() {
           'plan-goal',
           'skills',
           'subagents',
-          'agent-team',
           'permission',
           'agent-presets',
           'workspaces',
@@ -152,10 +151,8 @@ void main() {
           'cordis',
           'reference',
           'cot-translation',
-          'voice-input',
           'account',
           'community',
-          'ds-bot',
           'share-profile',
         ]),
       );

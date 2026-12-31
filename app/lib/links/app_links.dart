@@ -42,7 +42,6 @@
 // - After that window, unhandled links get the toast right away.
 // - A handler that throws counts as `false`.
 
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

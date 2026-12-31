@@ -313,18 +313,6 @@ Future<bool> _hasThemeManifest(File zip) async {
   }
 }
 
-Future<void> _copyTree(Directory from, Directory to) async {
-  await to.create(recursive: true);
-  await for (final entity in from.list(followLinks: false)) {
-    final name = entity.uri.pathSegments.where((part) => part.isNotEmpty).last;
-    if (entity is Directory) {
-      await _copyTree(entity, Directory('${to.path}/$name'));
-    } else if (entity is File) {
-      await entity.copy('${to.path}/$name');
-    }
-  }
-}
-
 typedef WorkshopPrepareDraft = Future<WorkshopPreparedDraft> Function(
   WorkshopPublishSource source, WorkshopPublication publication);
 typedef WorkshopRestoreDraft = Future<WorkshopPreparedDraft> Function(WorkshopPendingSubmission pending);

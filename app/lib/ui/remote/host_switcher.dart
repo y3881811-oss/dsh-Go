@@ -10,7 +10,6 @@ import '../../runtime/runtime_state.dart';
 import '../../state/computers_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
-import '../../state/slim_mode_state.dart';
 import '../../state/unified_hosts.dart';
 import '../common/app_sheet.dart';
 import '../common/sheet_title_bar.dart';

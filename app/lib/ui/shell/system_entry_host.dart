@@ -22,9 +22,7 @@
 // onboarding they are held, natively and in the bridges.
 
 import 'dart:async';
-import 'dart:io';
 
-import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -132,6 +130,8 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
             (generation == _entryGeneration && ref.read(currentSessionProvider.notifier).selectionRevision == selection));
     switch (entry) {
       case CompanionAssistantEntry():
+      case OpenCompanionEntry():
+      case OpenCompanionTaskEntry():
         break;
       case NewChatEntry(:final voice, :final text):
         // The microphone opens only for an app on screen; the shortcut's

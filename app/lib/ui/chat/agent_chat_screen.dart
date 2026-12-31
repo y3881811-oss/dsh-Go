@@ -72,7 +72,6 @@ import 'agent/agent_usage_sheet.dart';
 import 'agent_chat_list.dart';
 import 'chat_chrome.dart';
 import 'chat_header.dart';
-import 'header_back.dart';
 import 'chat_list.dart' show StatusBarTop;
 import 'composer.dart';
 import 'dock/dock_stack.dart' show dockFoldedProvider;

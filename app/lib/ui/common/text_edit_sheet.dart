@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
-import 'app_dialog.dart';
 import 'app_sheet.dart';
 import 'sheet_title_bar.dart';
 
