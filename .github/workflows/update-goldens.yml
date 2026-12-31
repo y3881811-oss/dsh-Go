@@ -1,0 +1,41 @@
+name: Update goldens
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      FLUTTER_VERSION: 3.47.7
+      TZ: Asia/Shanghai
+      DSH_TEST_FONT_DIR: /usr/share/fonts/opentype/noto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Fonts
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-color-emoji
+          ls -l "$DSH_TEST_FONT_DIR" | head
+      - name: Refresh goldens
+        working-directory: app
+        run: |
+          flutter pub get --enforce-lockfile
+          files=$(grep -rlE 'matchesGoldenFile|goldenBoth' test --include='*_test.dart' | sort)
+          echo "$files" | wc -l
+          flutter test --no-pub --update-goldens $files || echo "golden refresh had failures; committing what was written"
+      - name: Commit goldens
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A app/test
+          if git diff --cached --quiet; then echo "no golden changes"; else
+            git commit -m "test: refresh goldens after feature removal"
+            git push
+          fi

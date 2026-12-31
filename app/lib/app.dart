@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'desktop/ui/mac_window_insets.dart';
 import 'state/phone_operator_state.dart' show phoneOperatorBridgeProvider;
-import 'pets/pet_overlay_bridge.dart' show petOverlayBridgeProvider;
 import 'pets/pet_sheets.dart';
 import 'l10n/l10n.dart';
 import 'performance/performance_state.dart';
@@ -262,7 +261,6 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
       ref.listen(visitDaysProvider, (_, _) {});
       ref.listen(talkDaysProvider, (_, _) {});
     }
-    ref.watch(petOverlayBridgeProvider);
     // 刷新率设置改动时告诉原生;setMode 对同一个值不做任何事。
     unawaited(RefreshRateService.instance.setMode(ref.watch(performancePrefsProvider.select((p) => p.refreshRate))));
     final themeMode = ref.watch(uiThemeModeProvider.select((s) => s.value));

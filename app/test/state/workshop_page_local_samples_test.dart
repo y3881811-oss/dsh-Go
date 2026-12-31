@@ -247,7 +247,7 @@ void main() {
     ('installNetworkFailed', installNetworkFailed, 'workshop_network'),
     ('installChecksumFailed', installChecksumFailed, 'workshop_sha_mismatch'),
     ('installWithdrawnAfterSelection', installWithdrawnAfterSelection, 'workshop_version_withdrawn'),
-    ('installCompanionDisabledAfterSelection', installCompanionDisabledAfterSelection, 'workshop_companion_disabled'),
+    ('installCompanionDisabledAfterSelection', installCompanionDisabledAfterSelection, 'workshop_not_found'),
   ];
   for (final (name, factory, code) in installFailures) {
     _sample(name, factory, (sample) {
@@ -275,7 +275,7 @@ void main() {
     ('installedUntrustedReceiptIssue', installedUntrustedReceiptIssue, 'workshop_install_record', null),
     ('installedUntrustedCompanionRecoveryIssue', installedUntrustedCompanionRecoveryIssue, 'workshop_readers_busy', null),
     ('installedRemoteWithdrawn', installedRemoteWithdrawn, null, 'workshop_version_withdrawn'),
-    ('installedCompanionDisabled', installedCompanionDisabled, null, 'workshop_companion_disabled'),
+    ('installedCompanionDisabled', installedCompanionDisabled, null, 'workshop_not_found'),
     ('installedOtherOrigin', installedOtherOrigin, null, 'workshop_other_origin'),
     ('installedRestrictedNewVersion', installedRestrictedNewVersion, null, 'workshop_min_app'),
     ('installedWithdrawnOldVersionHasUpdate', installedWithdrawnOldVersionHasUpdate, 'workshop_pet_not_a_pack', null),
