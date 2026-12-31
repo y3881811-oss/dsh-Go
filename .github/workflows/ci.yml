@@ -213,12 +213,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app_tests == 'true'
     # Compiling a test file is one thread on one frontend_server, so the only
-    # lever is more shards, and GitHub-hosted runners scale out where the local
-    # box stops. General suites run across 10 hosted shards while the two slow
-    # outlier suites (`companion_page_test.dart` ~650s total -> 3 shards,
-    # `companion_agent_visit_test.dart` ~380s -> 2 shards) run in parallel parts
-    # of their own so no single shard drags CI past ~5 minutes. Total hosted
-    # concurrency stays under the 20-runner account ceiling.
+    # lever is more shards: the general suites run across 10 hosted shards.
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -228,7 +223,6 @@ jobs:
         split_file: [none]
         split_index: [0]
         split_total: [0]
-        include:
     env:
       DSH_TEST_FONT_DIR: /usr/share/fonts/opentype/noto
       NOTO_CJK_VERSION: 1:20230817+repack1-3
