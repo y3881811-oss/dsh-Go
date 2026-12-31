@@ -55,8 +55,8 @@ jobs:
       ios_runtime: ${{ steps.filter.outputs.ios_runtime == 'true' && !startsWith(github.head_ref, 'pro/') }}
       workflow_only: ${{ steps.yml.outputs.only }}
     steps:
-      # A push that only edits workflow YAML needs neither the apps nor the
-      # tooling; keep it to this changes job (and CI OK) instead of a full run.
+      # A push that only edits workflow YAML or README files needs neither the
+      # apps nor the tooling; keep it to this changes job (and CI OK).
       - id: yml
         if: github.event_name == 'push'
         env:
@@ -71,7 +71,7 @@ jobs:
               only=true
               while IFS= read -r f; do
                 case "$f" in
-                  .github/workflows/*.yml|.github/workflows/*.yaml) ;;
+                  .github/workflows/*.yml|.github/workflows/*.yaml|README*.md|*/README*.md) ;;
                   *) only=false ;;
                 esac
               done <<< "$files"
