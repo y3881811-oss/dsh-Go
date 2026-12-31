@@ -53,7 +53,31 @@ jobs:
       # The packages whose tests a pull request runs; a push (or an empty file list) runs all four.
       dart_packages: ${{ steps.scope.outputs.all == 'true' && 'dsh_client dsh_remote dartssh2' || format('{0} {1} {2}', steps.filter.outputs.pkg_client == 'true' && 'dsh_client' || '', steps.filter.outputs.pkg_remote == 'true' && 'dsh_remote' || '', steps.filter.outputs.pkg_ssh == 'true' && 'dartssh2' || '') }}
       ios_runtime: ${{ steps.filter.outputs.ios_runtime == 'true' && !startsWith(github.head_ref, 'pro/') }}
+      workflow_only: ${{ steps.yml.outputs.only }}
     steps:
+      # A push that only edits workflow YAML needs neither the apps nor the
+      # tooling; keep it to this changes job (and CI OK) instead of a full run.
+      - id: yml
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          before='${{ github.event.before }}'
+          only=false
+          if [[ "$before" =~ ^[0-9a-f]{40}$ ]] && [[ "$before" != 0000000000000000000000000000000000000000 ]]; then
+            files=$(gh api "repos/${{ github.repository }}/compare/${before}...${{ github.sha }}" --jq '.files[].filename' 2>/dev/null || true)
+            if [ -n "$files" ]; then
+              only=true
+              while IFS= read -r f; do
+                case "$f" in
+                  .github/workflows/*.yml|.github/workflows/*.yaml) ;;
+                  *) only=false ;;
+                esac
+              done <<< "$files"
+            fi
+          fi
+          echo "only=$only" >> "$GITHUB_OUTPUT"
       - id: filter
         if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -87,7 +111,19 @@ jobs:
       # back with no files, and every filter above false would skip every test while
       # CI OK still passed. No file list means run everything, as a push does.
       - id: scope
-        run: echo "all=${{ github.event_name != 'pull_request' || steps.filter.outputs.any != 'true' }}" >> "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name }}
+          ANY: ${{ steps.filter.outputs.any }}
+          YML_ONLY: ${{ steps.yml.outputs.only }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            all=$([ "$YML_ONLY" = "true" ] && echo false || echo true)
+          elif [ "$EVENT" != "pull_request" ] || [ "$ANY" != "true" ]; then
+            all=true
+          else
+            all=false
+          fi
+          echo "all=$all" >> "$GITHUB_OUTPUT"
 
   ios-runtime:
     name: iOS runtime regression
@@ -100,7 +136,7 @@ jobs:
   checks:
     name: Generated files, tooling, SDK, web
     needs: changes
-    if: ${{ !startsWith(github.head_ref, 'pro/') }}
+    if: ${{ !startsWith(github.head_ref, 'pro/') && needs.changes.outputs.workflow_only != 'true' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
