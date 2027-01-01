@@ -12,6 +12,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:dsh_client/dsh_client.dart' hide SettingsSection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -88,7 +89,7 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
   /// A rule the builder can't state: shown, not edited, so saving a new name or
   /// instruction can't turn it into what the builder would read it as.
   bool get _customRule => _isEdit && isCustomRule(widget.task!);
-  DateTime get _now => widget.now ?? DateTime.now();
+  DateTime get _now => widget.now ?? clock.now();
 
   /// The fields as opened (timing compares [_draft] with [_initial]).
   late String _clean;

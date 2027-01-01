@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/plugins/market_tab.dart';
 import 'package:dsh_app/ui/plugins/plugin_detail_sheet.dart';
@@ -78,14 +79,16 @@ void main() {
     });
 
     testWidgets('official detail ${brightness.name}', (tester) async {
-      await pump(tester, brightness);
-      await tester.tap(find.widgetWithText(MarketCard, '天气').first);
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/market_official_detail_${brightness.name}.png'),
-      );
+      await withClock(Clock.fixed(DateTime(2026, 10, 24, 10)), () async {
+        await pump(tester, brightness);
+        await tester.tap(find.widgetWithText(MarketCard, '天气').first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/market_official_detail_${brightness.name}.png'),
+        );
+      });
     });
   }
 }

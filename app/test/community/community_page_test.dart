@@ -7,6 +7,7 @@
 
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:dsh_app/state/community_state.dart';
 import 'package:dsh_app/state/market_stats.dart';
 import 'package:dsh_app/state/safe_mode_state.dart';
@@ -25,6 +26,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../chat/support/harness.dart';
 import '../plugins/support/fake_plugin_host.dart';
 import 'support.dart';
+
+Future<void> withFixedCommunityClock(Future<void> Function() body) =>
+    withClock(Clock.fixed(DateTime(2026, 10, 24, 10)), body);
 
 void main() {
   late FakePluginCarrier carrier;
@@ -79,16 +83,20 @@ void main() {
   for (final brightness in Brightness.values) {
     final mode = brightness == Brightness.dark ? 'dark' : 'light';
     testWidgets('hub golden ($mode)', (tester) async {
-      await pump(tester, brightness: brightness, onOpenForum: () {}, height: 1400);
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/community_$mode.png'));
+      await withFixedCommunityClock(() async {
+        await pump(tester, brightness: brightness, onOpenForum: () {}, height: 1400);
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/community_$mode.png'));
+      });
     });
 
     testWidgets('group sheet golden ($mode)', (tester) async {
-      await pump(tester, brightness: brightness);
-      await tester.scrollUntilVisible(find.text('QQ 交流群'), 200);
-      await tester.tap(find.text('QQ 交流群'));
-      await tester.pumpAndSettle();
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/community_group_$mode.png'));
+      await withFixedCommunityClock(() async {
+        await pump(tester, brightness: brightness);
+        await tester.scrollUntilVisible(find.text('QQ 交流群'), 200);
+        await tester.tap(find.text('QQ 交流群'));
+        await tester.pumpAndSettle();
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/community_group_$mode.png'));
+      });
     });
   }
 

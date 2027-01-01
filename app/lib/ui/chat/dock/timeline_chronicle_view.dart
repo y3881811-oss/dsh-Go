@@ -295,7 +295,7 @@ class _ChronicleViewState extends State<_ChronicleView> {
 
   Widget _list(BuildContext context, Chronicle chronicle, ChronicleFilter filter) {
     final l10n = context.l10n;
-    final now = DateTime.now();
+    final now = clock.now();
     final entries = chronicle.entries;
     final days = [for (final e in entries) _dayLabel(l10n, e.at, now)];
     final rows = <_ChronicleRow>[];

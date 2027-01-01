@@ -1,6 +1,7 @@
 // The small pieces the forum pages share — avatars, the category dot, relative
 // times and the topic row.
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -18,7 +19,7 @@ import '../theme/theme.dart';
 /// `刚刚`, `5 分钟前`, `3 小时前`, `昨天`, `6 天前`, `10月3日`, `2025年3月1日`.
 String forumAgo(DateTime? at, {DateTime? now}) {
   if (at == null) return '';
-  final current = now ?? DateTime.now();
+  final current = now ?? clock.now();
   final d = current.difference(at);
   if (d.inSeconds < 60) return appL10n.remoteForumJustNow;
   if (d.inMinutes < 60) return appL10n.remoteForumMinutesAgo(d.inMinutes);

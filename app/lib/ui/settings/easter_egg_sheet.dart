@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -54,7 +55,7 @@ Future<void> showEasterEggCabinetSheet(BuildContext context, WidgetRef ref) asyn
 }
 
 String _formatEchoDate(int? utcMs) {
-  final dt = utcMs == null ? DateTime.now() : DateTime.fromMillisecondsSinceEpoch(utcMs, isUtc: true).toLocal();
+  final dt = utcMs == null ? clock.now() : DateTime.fromMillisecondsSinceEpoch(utcMs, isUtc: true).toLocal();
   final y = dt.year.toString().padLeft(4, '0');
   final m = dt.month.toString().padLeft(2, '0');
   final d = dt.day.toString().padLeft(2, '0');

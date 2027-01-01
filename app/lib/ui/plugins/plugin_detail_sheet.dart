@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,7 +77,7 @@ Future<void> _openLink(BuildContext context, String url) async {
 
 String _date(DateTime t) {
   final local = t.toLocal();
-  return local.year == DateTime.now().year
+  return local.year == clock.now().year
       ? appL10n.monthDay(local)
       : appL10n.hubPluginYearMonth(local.year, '${local.month}');
 }

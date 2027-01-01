@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -517,7 +518,7 @@ class _SearchBody extends ConsumerWidget {
     final synced = onResults(flat);
     final activeHighlight = isDesktop && synced >= 0 ? synced.clamp(0, flat.length - 1) : -1;
     final current = ref.watch(currentSessionProvider);
-    final clock = now ?? DateTime.now();
+    final builtAt = now ?? clock.now();
     Widget tile(SessionSearchResult r, int flatIndex) {
       final highlighted = flatIndex == activeHighlight;
       return SearchResultTile(
@@ -527,7 +528,7 @@ class _SearchBody extends ConsumerWidget {
         showFolder: results.showFolders,
         current: r.session.sessionId == current,
         highlighted: highlighted,
-        now: clock,
+        now: builtAt,
         onTap: () => r.archived ? _openArchived(context, ref, r.session, onPick) : onPick(r.session.sessionId),
       );
     }

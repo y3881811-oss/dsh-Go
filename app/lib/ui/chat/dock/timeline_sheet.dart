@@ -4,6 +4,7 @@
 // its own inside the sheet. It follows the session live; editing the plan
 // stays with the agent.
 
+import 'package:clock/clock.dart';
 import 'package:dsh_client/dsh_client.dart'
     show TimelineAnnotation, TimelineControlReceipt, TimelineIntent, TimelinePriority;
 import 'package:flutter/material.dart';

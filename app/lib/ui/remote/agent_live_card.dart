@@ -13,6 +13,7 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,8 +39,8 @@ import '../theme/app_icons.dart';
   _ => (
     StatusTone.idle,
     switch (session.lastActive) {
-      final at? when (now ?? DateTime.now()).difference(at).inMinutes >= 1 => l10n.agentLiveIdleFor(
-        (now ?? DateTime.now()).difference(at).inMinutes,
+      final at? when (now ?? clock.now()).difference(at).inMinutes >= 1 => l10n.agentLiveIdleFor(
+        (now ?? clock.now()).difference(at).inMinutes,
       ),
       _ => l10n.agentLiveIdle,
     },

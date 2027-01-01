@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,7 +48,7 @@ Future<bool> openCommunityLink(BuildContext context, String url) async {
 /// `10月24日` this year, `2025年10月` before.
 String communityDate(DateTime t, {DateTime? now}) {
   final local = t.toLocal();
-  return local.year == (now ?? DateTime.now()).year
+  return local.year == (now ?? clock.now()).year
       ? appL10n.monthDay(local)
       : appL10n.botsYearMonth(local.year, local.month.toString());
 }

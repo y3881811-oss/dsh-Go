@@ -6,8 +6,8 @@ part of 'timeline_sheet.dart';
 /// 「12/2 20:40」, or just the time today.
 String _stamp(L10n l10n, int ms) {
   final at = DateTime.fromMillisecondsSinceEpoch(ms);
-  final clock = DateFormat.Hm(l10n.localeName).format(at);
-  return DateUtils.isSameDay(at, DateTime.now()) ? clock : '${DateFormat.Md(l10n.localeName).format(at)} $clock';
+  final hm = DateFormat.Hm(l10n.localeName).format(at);
+  return DateUtils.isSameDay(at, clock.now()) ? hm : '${DateFormat.Md(l10n.localeName).format(at)} $hm';
 }
 
 /// The page frame: the title bar (back goes to the sheet's last page, close

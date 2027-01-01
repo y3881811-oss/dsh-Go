@@ -3,6 +3,7 @@
 // with validation, a one-line description and the next runs. Monthly rules
 // save as cron (the Host has no monthly kind), like the official builder.
 
+import 'package:clock/clock.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 
@@ -456,7 +457,7 @@ bool isCustomRule(ScheduleTask task) => task.kind == 'rrule';
 /// [ruleText] of a stored task.
 String taskRuleText(ScheduleTask task) => isCustomRule(task)
     ? appL10n.featuresRepeatCustom
-    : ruleText(ScheduleDraft.fromTask(task, deviceZone: task.timeZone ?? 'UTC', now: DateTime.now()));
+    : ruleText(ScheduleDraft.fromTask(task, deviceZone: task.timeZone ?? 'UTC', now: clock.now()));
 
 /// A run time in [zone]'s wall clock, relative to [now]: `今天 09:00`,
 /// `明天 09:00`, `10月27日 周一 09:00`, `2027年1月4日 周一 09:00`.

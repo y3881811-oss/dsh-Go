@@ -3,6 +3,7 @@
 // the one primary button, and the 已卸载 undo notice. Regenerate with
 // `flutter test --update-goldens test/plugins/plugins_golden_test.dart`.
 
+import 'package:clock/clock.dart';
 import 'package:dsh_app/ui/plugins/market_tab.dart';
 import 'package:dsh_app/ui/plugins/plugin_widgets.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
@@ -53,17 +54,19 @@ void main() {
       });
 
       testWidgets('detail sheet', (tester) async {
-        await pump(tester, PluginsTab.market, brightness);
-        await tester.tap(find.text('社区目录'));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.descendant(
-            of: find.widgetWithText(MarketCard, 'novel-writer'),
-            matching: find.byType(PluginInstallButton),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/plugins_detail_$mode.png'));
+        await withClock(Clock.fixed(DateTime(2026, 10, 24, 10)), () async {
+          await pump(tester, PluginsTab.market, brightness);
+          await tester.tap(find.text('社区目录'));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.descendant(
+              of: find.widgetWithText(MarketCard, 'novel-writer'),
+              matching: find.byType(PluginInstallButton),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/plugins_detail_$mode.png'));
+        });
       });
 
       // 卸载 confirmed: the row leaves at once and 已卸载「…」 with 撤销 stands

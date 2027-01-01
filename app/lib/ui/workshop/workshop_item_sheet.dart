@@ -8,6 +8,7 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -162,7 +163,7 @@ class _WorkshopItemSheetState extends ConsumerState<WorkshopItemSheet> {
 
   String _shortDate(L10n l10n, DateTime value) {
     final local = value.toLocal();
-    return local.year == DateTime.now().year
+    return local.year == clock.now().year
         ? l10n.monthDay(local)
         : l10n.hubPluginYearMonth(local.year, '${local.month}');
   }

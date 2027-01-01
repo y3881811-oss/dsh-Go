@@ -1,6 +1,7 @@
 // Native, bounded view-v2 inputs and content. Geometry is owned by the app.
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -649,7 +650,7 @@ class _DshUiInputViewState extends State<DshUiInputView> {
                       if (node.kind == 'date') {
                         final first = node.minDate ?? DateTime(1900);
                         final last = node.maxDate ?? DateTime(2100, 12, 31);
-                        var initial = dshUiInputDate(value) ?? DateTime.now();
+                        var initial = dshUiInputDate(value) ?? clock.now();
                         if (initial.isBefore(first)) initial = first;
                         if (initial.isAfter(last)) initial = last;
                         final picked = await showDatePicker(

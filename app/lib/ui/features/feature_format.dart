@@ -3,6 +3,7 @@
 // `dsh-client-ui-schedule` / `dsh-client-ui-permission-presets` /
 // `dsh-client-ui-agent-preset` copy where it exists.
 
+import 'package:clock/clock.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 
@@ -33,8 +34,7 @@ String scheduleRule(ScheduleTask task) => taskRuleText(task);
 /// `明天 09:00`, `昨天 21:15`, `10月25日 09:00`, `2025年1月3日 09:00`.
 String formatWhen(DateTime at, {DateTime? now}) {
   final local = at.toLocal();
-  final clock = DateTime.now();
-  final today = now ?? clock;
+  final today = now ?? clock.now();
   final hm = '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   // Compare calendar dates independently of daylight-saving day lengths.
   final dayDiff = DateTime.utc(
@@ -74,11 +74,11 @@ String jobStatusLabel(String status) => switch (status) {
 
 /// Under a job's command line: status and time.
 String jobSummary(JobInfo job, {DateTime? now}) {
-  final clock = now ?? DateTime.now();
+  final current = now ?? clock.now();
   final started = job.startedAt;
   final parts = <String>[jobStatusLabel(job.status)];
   if (started != null) {
-    final end = job.finishedAt ?? clock;
+    final end = job.finishedAt ?? current;
     final span = formatSpan(end.difference(started));
     parts.add(job.live ? appL10n.featuresJobElapsed(span) : appL10n.featuresJobDuration(span));
   }

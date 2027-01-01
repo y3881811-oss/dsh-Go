@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -57,7 +58,7 @@ String phoneDecisionLabel(PhoneLogEntry e) => switch (e.decision) {
 
 String formatLogTime(DateTime? t, {DateTime? now}) {
   if (t == null) return '';
-  final n = now ?? DateTime.now();
+  final n = now ?? clock.now();
   String two(int v) => v.toString().padLeft(2, '0');
   final hm = '${two(t.hour)}:${two(t.minute)}';
   if (t.year == n.year && t.month == n.month && t.day == n.day) return hm;

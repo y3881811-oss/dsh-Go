@@ -10,6 +10,7 @@ import '../../feel/feel.dart';
 import '../common/field_paste.dart';
 import 'numeric_edit_math.dart';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -720,11 +721,11 @@ class _TextFieldSheetState extends State<TextFieldSheet> with _AcknowledgedSheet
   }
 
   Future<void> _pickDate() async {
-    final initial = (DateTime.tryParse(_controller.text) ?? DateTime.tryParse(widget.inherited ?? '') ?? DateTime.now())
+    final initial = (DateTime.tryParse(_controller.text) ?? DateTime.tryParse(widget.inherited ?? '') ?? clock.now())
         .toLocal();
     final selected = await showDatePicker(
       context: context,
-      initialDate: initial.year >= 1 && initial.year <= 9999 ? initial : DateTime.now(),
+      initialDate: initial.year >= 1 && initial.year <= 9999 ? initial : clock.now(),
       firstDate: DateTime(1),
       lastDate: DateTime(9999, 12, 31),
     );
