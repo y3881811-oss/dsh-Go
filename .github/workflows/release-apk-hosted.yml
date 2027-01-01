@@ -16,6 +16,11 @@ on:
         required: false
         default: true
         type: boolean
+      prerelease:
+        description: Mark the created or existing GitHub release as a pre-release
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -223,18 +228,27 @@ jobs:
           OUT: ${{ steps.assets.outputs.out }}
           RELEASE_APK: ${{ steps.assets.outputs.release }}
           GITHUB_SHA: ${{ github.sha }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
           tag="v$VERSION_NAME"
+          prerelease=false
+          if [ "$PRERELEASE" = "true" ]; then prerelease=true; fi
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $tag exists; uploading assets"
+            if [ "$prerelease" = true ]; then
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --prerelease
+              echo "Marked $tag as a pre-release"
+            fi
           else
             echo "Creating release $tag"
-            gh release create "$tag" \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --title "DSH Go $VERSION_NAME" \
-              --generate-notes
+            args=(release create "$tag"
+              --repo "$GITHUB_REPOSITORY"
+              --target "$GITHUB_SHA"
+              --title "DSH Go $VERSION_NAME"
+              --generate-notes)
+            if [ "$prerelease" = true ]; then args+=(--prerelease); fi
+            gh "${args[@]}"
           fi
           gh release upload "$tag" \
             "$OUT/$RELEASE_APK" "$OUT/SHA256SUMS" \
