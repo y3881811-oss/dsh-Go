@@ -202,7 +202,7 @@ class DshProcess(
             untangleTawcroot()
         }
         if (direct) {
-            val plan = DirectLaunch.prepare(rootfs, manifest.abi, argv, env.toMap())
+            val plan = DirectLaunch.prepare(rootfs, manifest.abi, argv, env.toMap(), nativeLibraryDir = context.applicationInfo.nativeLibraryDir)
             builder.command(plan.argv).directory(plan.cwd)
             env.clear()
             env.putAll(plan.environment)

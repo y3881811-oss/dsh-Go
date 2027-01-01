@@ -13,6 +13,8 @@ object DirectLaunch {
     const val PRELOAD = "opt/dsh-go/direct/preload.mjs"
     /** PRoot's Node gets Direct's per-family DNS resolver through this import (runtime/direct/proot-dns.mjs). */
     const val PROOT_DNS = "/opt/dsh-go/direct/proot-dns.mjs"
+    /** Optional diagnostic library: logs the trapped syscall on a seccomp SIGSYS. */
+    const val SIGSYS_PROBE = "libdsh-sigsys-probe.so"
     private const val OWNED = "opt/dsh-app/direct"
 
     /** Fallback reason: Direct already failed to launch here with this runtime. */
@@ -222,7 +224,7 @@ object DirectLaunch {
      * and explicit caller settings have already been composed by DshProcess.
      * hostShell is /system/bin/sh on Android and /bin/sh only in the host harness.
      */
-    fun prepare(rootfs: File, abi: String, argv: List<String>, hostEnv: Map<String, String>, hostShell: String = "/system/bin/sh"): Plan {
+    fun prepare(rootfs: File, abi: String, argv: List<String>, hostEnv: Map<String, String>, hostShell: String = "/system/bin/sh", nativeLibraryDir: String? = null): Plan {
         check(unavailable(rootfs, abi) == null) { "direct engine: ${unavailable(rootfs, abi)}" }
         check(compatibilityReason(rootfs) == null) { "direct engine: proot hard-link backing files require compatible launch" }
         val root = rootfs.canonicalFile
@@ -317,6 +319,10 @@ object DirectLaunch {
         directEnv["DSH_GO_RUNTIME_ROOT"] = rootPath
         directEnv["DSH_GO_DIRECT_ROOTFS"] = rootPath
         directEnv["DSH_GO_DIRECT_MAIN"] = "1"
+        if (nativeLibraryDir != null) {
+            val probe = File(nativeLibraryDir, SIGSYS_PROBE)
+            if (probe.isFile) directEnv["LD_PRELOAD"] = probe.path
+        }
         val launch = listOf(loader, "--library-path", libraries, node, "--import=$preload", "$rootPath/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js") + web
         return Plan(launch, directEnv, File(root, "root"))
     }

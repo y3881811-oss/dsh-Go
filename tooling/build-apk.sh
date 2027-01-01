@@ -227,6 +227,13 @@ if ! python3 -I "$ROOT/runtime/root-pty/build.py"; then
   echo "build-apk: building without libdsh-pty.so; interactive root PTY will be unavailable" >&2
 fi
 
+# SIGSYS diagnostic probe loaded only into direct-launch Node.
+if ! python3 -I "$ROOT/runtime/sigsys-probe/build.py"; then
+  [[ $mode == release ]] && die "sigsys-probe: libdsh-sigsys-probe.so did not build"
+  rm -rf "$ROOT/runtime/out-sigsys"
+  echo "build-apk: building without libdsh-sigsys-probe.so; direct-launch SIGSYS diagnostics will be unavailable" >&2
+fi
+
 # aapt2 to read back what was built (optional).
 aapt2=$(command -v aapt2 || true)
 if [[ -z $aapt2 ]]; then

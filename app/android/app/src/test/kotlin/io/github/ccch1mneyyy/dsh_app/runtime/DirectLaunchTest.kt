@@ -243,7 +243,10 @@ class DirectLaunchTest {
                 "NODE_OPTIONS=--dns-result-order=ipv4first --max-old-space-size=1536", "UV_THREADPOOL_SIZE=2",
                 "NODE_COMPILE_CACHE=/root/.cache/node-compile-cache",
                 "/bin/sh", "-c", command)
-            val plan = DirectLaunch.prepare(root, "x86_64", argv, mapOf("PROOT_TMP_DIR" to "/tmp/proot"), hostShell = "/bin/sh")
+            val lib = File(root, "native-lib").apply { mkdirs() }
+            val probe = File(lib, DirectLaunch.SIGSYS_PROBE).apply { writeText("probe fixture") }
+            val plan = DirectLaunch.prepare(root, "x86_64", argv, mapOf("PROOT_TMP_DIR" to "/tmp/proot"), hostShell = "/bin/sh", nativeLibraryDir = lib.path)
+            assertEquals(probe.path, plan.environment["LD_PRELOAD"])
             assertEquals("--dns-result-order=ipv4first --max-old-space-size=1536", plan.environment["NODE_OPTIONS"])
             assertEquals("2", plan.environment["UV_THREADPOOL_SIZE"])
             assertEquals("$path/root/.cache/node-compile-cache", plan.environment["NODE_COMPILE_CACHE"])

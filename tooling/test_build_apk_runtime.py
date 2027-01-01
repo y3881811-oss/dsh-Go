@@ -37,6 +37,9 @@ class BuildApkRuntimeTest(unittest.TestCase):
         root_pty = self.root / "runtime/root-pty"
         root_pty.mkdir(parents=True)
         (root_pty / "build.py").write_text("import os, sys\nsys.exit(int(os.environ.get('ROOT_PTY_EXIT', '0')))\n")
+        sigsys = self.root / "runtime/sigsys-probe"
+        sigsys.mkdir(parents=True)
+        (sigsys / "build.py").write_text("import os, sys\nsys.exit(int(os.environ.get('SIGSYS_PROBE_EXIT', '0')))\n")
         # Stand-in for tooling/check_apk_jni.py: notes each APK; JNI_CHECK_EXIT decides whether it passes.
         self.jni_file = self.root / "jni-checks.txt"
         (self.root / "tooling/check_apk_jni.py").write_text(

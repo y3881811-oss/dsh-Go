@@ -87,6 +87,7 @@ abstract class VariantResources : DefaultTask() {
 val runtimeOut = rootProject.file("../../runtime/out")
 // libdsh-pty.so for interactive UID 0 PTY sessions (runtime/root-pty/build.py; missing = unavailable).
 val rootPtyOut = rootProject.file("../../runtime/out-root-pty")
+val sigsysProbeOut = rootProject.file("../../runtime/out-sigsys")
 
 // versionCode is the build minute, same encoding as tooling/build_number.py:
 // (year - 2026) * 10^8 + MMDDhhmm at UTC+8. tooling/build-apk.sh passes it as
@@ -148,6 +149,7 @@ android {
     sourceSets {
         getByName("main") {
             jniLibs.srcDir(File(rootPtyOut, "jniLibs"))
+            jniLibs.srcDir(File(sigsysProbeOut, "jniLibs"))
         }
         getByName("arm64") {
             assets.srcDir(File(runtimeOut, "arm64-v8a/assets"))
