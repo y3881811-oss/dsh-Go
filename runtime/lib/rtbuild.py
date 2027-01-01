@@ -38,6 +38,8 @@ BOOT_METADATA = "/opt/dsh-go/boot-metadata.mjs"
 BOOT_METADATA_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "boot-metadata.mjs")
 BOOT_EARLY_URL = "/opt/dsh-go/boot-early-url.mjs"
 BOOT_EARLY_URL_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "boot-early-url.mjs")
+BOOT_SEED_DIR = "/opt/dsh-go/seed"
+BOOT_SEED_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "seed")
 LOCAL_WEB = "/opt/dsh-go/local-web.mjs"
 LOCAL_WEB_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "local-web.mjs")
 DIRECT_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "direct")
@@ -1087,6 +1089,11 @@ def overlay_entries(runtime_info, with_python=False, with_pnpm=False, with_bridg
         E[BOOT_METADATA.lstrip("/")] = Entry("file", 0o644, data=src.read(), origin="overlay")
     with open(BOOT_EARLY_URL_SRC, "rb") as src:
         E[BOOT_EARLY_URL.lstrip("/")] = Entry("file", 0o644, data=src.read(), origin="overlay")
+    for seed_name in sorted(os.listdir(BOOT_SEED_SRC)):
+        if not seed_name.endswith(".json"):
+            continue
+        with open(os.path.join(BOOT_SEED_SRC, seed_name), "rb") as src:
+            E[(BOOT_SEED_DIR + "/" + seed_name).lstrip("/")] = Entry("file", 0o644, data=src.read(), origin="overlay")
     with open(LOCAL_WEB_SRC, "rb") as src:
         E[LOCAL_WEB.lstrip("/")] = Entry("file", 0o644, data=src.read(), origin="overlay")
     # Immutable direct-engine input; Android's per-install path config and

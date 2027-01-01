@@ -15,7 +15,7 @@ import { registerHooks } from 'node:module';
 import { isMainThread } from 'node:worker_threads';
 import { join } from 'node:path';
 
-export const VERSION = 1;
+export const VERSION = 2;
 export const RUNTIME_ROOTS = ['/opt/dsh/', '/opt/dsh-go/'];
 const RUNTIME_ROOT = RUNTIME_ROOTS[0];
 const NODE_MODULES = RUNTIME_ROOT + 'node_modules/';
@@ -54,11 +54,31 @@ function packageDirOf(path) {
 
 function runtimeIdentity(fsImpl) {
   const texts = [`v${VERSION}`, process.version];
-  for (const p of ['/etc/dsh-app/runtime.json', RUNTIME_ROOT + 'node_modules/@deepseek-ai/dsh/package.json',
+  try {
+    const runtime = JSON.parse(fsImpl.readFileSync('/etc/dsh-app/runtime.json', 'utf8'));
+    const stable = {};
+    for (const key of ['abi', 'dshVersion', 'nodeVersion', 'pnpmVersion', 'prootVersion',
+      'ubuntuVersion', 'dshGoBridge']) {
+      if (runtime[key] !== undefined) stable[key] = runtime[key];
+    }
+    if (Array.isArray(runtime.dshPatches)) stable.dshPatches = runtime.dshPatches;
+    texts.push(JSON.stringify(stable));
+  } catch { texts.push('-'); }
+  for (const p of [RUNTIME_ROOT + 'node_modules/@deepseek-ai/dsh/package.json',
     RUNTIME_ROOTS[1] + 'boot-resolve.mjs']) {
     try { texts.push(fsImpl.readFileSync(p, 'utf8')); } catch { texts.push('-'); }
   }
   return texts.join('\n\u0000\n');
+}
+function readCache(fsImpl, file, identity) {
+  try {
+    const data = JSON.parse(fsImpl.readFileSync(file, 'utf8'));
+    if (data && data.version === VERSION && data.fingerprint === identity) return data;
+  } catch {}
+  return void 0;
+}
+function runtimeDir(dir) {
+  return dir.startsWith('file://' + RUNTIME_ROOT) || dir.startsWith('file://' + RUNTIME_ROOTS[1]);
 }
 
 /**
@@ -72,13 +92,12 @@ export function installResolveCache({ fsImpl = fs, register = registerHooks,
   const identity = runtimeIdentity(fsImpl);
   const byBare = new Map(); // "<specifier>\0<conditions>" -> [url, format?]
   const byDir = new Map();  // "<specifier>\0<parent dir URL>\0<conditions>" -> [url, format?]
-  try {
-    const loaded = JSON.parse(fsImpl.readFileSync(cachePath, 'utf8'));
-    if (loaded && loaded.version === VERSION && loaded.fingerprint === identity) {
-      for (const [key, value] of loaded.bare || []) byBare.set(key, value);
-      for (const [key, value] of loaded.dir || []) byDir.set(key, value);
-    }
-  } catch {}
+  for (const file of [RUNTIME_ROOTS[1] + 'seed/' + CACHE_NAME, cachePath]) {
+    const loaded = readCache(fsImpl, file, identity);
+    if (loaded === void 0) continue;
+    for (const [key, value] of loaded.bare || []) byBare.set(key, value);
+    for (const [key, value] of loaded.dir || []) byDir.set(key, value);
+  }
   let dirty = false;
   let saveTimer;
   function save() {
@@ -102,8 +121,8 @@ export function installResolveCache({ fsImpl = fs, register = registerHooks,
     return value.length > 1 ? { url: value[0], format: value[1], shortCircuit: true }
       : { url: value[0], shortCircuit: true };
   }
-  function remember(map, key, result) {
-    if (!isFileUrlResult(result) || !runtimeUrl(result.url)) return;
+  function remember(map, key, result, persist) {
+    if (!persist || !isFileUrlResult(result) || !runtimeUrl(result.url)) return;
     map.set(key, result.format === undefined ? [result.url] : [result.url, result.format]);
     scheduleSave();
   }
@@ -139,7 +158,7 @@ export function installResolveCache({ fsImpl = fs, register = registerHooks,
             const hit = byBare.get(key);
             if (hit !== undefined) return reply(hit);
             const result = nextResolve(specifier, context);
-            remember(byBare, key, result);
+            remember(byBare, key, result, true);
             return result;
           }
         }
@@ -149,7 +168,7 @@ export function installResolveCache({ fsImpl = fs, register = registerHooks,
         const hit = byDir.get(key);
         if (hit !== undefined) return reply(hit);
         const result = nextResolve(specifier, context);
-        remember(byDir, key, result);
+        remember(byDir, key, result, runtimeDir(dir));
         return result;
       },
     });
