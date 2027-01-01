@@ -131,10 +131,16 @@ static struct probe_sigaction probe_action = {
 };
 
 __attribute__((constructor)) static void probe_init(void) {
-    raw_syscall6(SYS_rt_sigaction, SIGSYS, (long)&probe_action, 0, 8, 0, 0);
+    long rc = raw_syscall6(SYS_rt_sigaction, SIGSYS, (long)&probe_action, 0, 8, 0, 0);
     /* Direct Node/libuv may block signals; make sure a seccomp trap can reach us. */
     static unsigned long unblock = 1UL << (SIGSYS - 1);
     raw_syscall6(SYS_rt_sigprocmask, 1 /* SIG_UNBLOCK */, (long)&unblock, 0, 8, 0, 0);
     static const char armed[] = "[dsh-sigsys-probe] armed\n";
     probe_write(2, armed, sizeof(armed) - 1);
+    if (rc != 0) {
+        static const char failed[] = "[dsh-sigsys-probe] sigaction_error=";
+        probe_write(2, failed, sizeof(failed) - 1);
+        probe_write_uint(2, rc < 0 ? (unsigned long)(-rc) : (unsigned long)rc);
+        probe_write(2, "\n", 1);
+    }
 }

@@ -54,6 +54,7 @@ LINK_FLAGS = [
     "-Wl,-z,relro",
     "-Wl,-z,now",
     "-Wl,-z,max-page-size=16384",
+    "-Wl,-z,initfirst",
     "-Wl,-soname,libdsh-sigsys-probe.so",
 ]
 HOSTS = {"linux": "linux-x86_64", "darwin": "darwin-x86_64", "win32": "windows-x86_64"}
