@@ -319,11 +319,12 @@ object DirectLaunch {
         directEnv["DSH_GO_RUNTIME_ROOT"] = rootPath
         directEnv["DSH_GO_DIRECT_ROOTFS"] = rootPath
         directEnv["DSH_GO_DIRECT_MAIN"] = "1"
-        if (nativeLibraryDir != null) {
-            val probe = File(nativeLibraryDir, SIGSYS_PROBE)
-            if (probe.isFile) directEnv["LD_PRELOAD"] = probe.path
-        }
-        val launch = listOf(loader, "--library-path", libraries, node, "--import=$preload", "$rootPath/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js") + web
+        val probe = if (nativeLibraryDir != null) File(nativeLibraryDir, SIGSYS_PROBE).takeIf { it.isFile } else null
+        val launch = ArrayList<String>()
+        launch += listOf(loader, "--library-path", libraries)
+        if (probe != null) launch += listOf("--preload", probe.path)
+        launch += listOf(node, "--import=$preload", "$rootPath/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js")
+        launch += web
         return Plan(launch, directEnv, File(root, "root"))
     }
 
