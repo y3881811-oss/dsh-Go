@@ -19,11 +19,21 @@
 #include <string.h>
 #include <sys/ptrace.h>
 #include <sys/types.h>
+#include <sys/uio.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #ifndef __WALL
 #define __WALL 0x40000000
+#endif
+#ifndef PTRACE_GETREGSET
+#define PTRACE_GETREGSET 0x4204
+#endif
+#ifndef PTRACE_SETREGSET
+#define PTRACE_SETREGSET 0x4205
+#endif
+#ifndef NT_PRSTATUS
+#define NT_PRSTATUS 1
 #endif
 
 #define SYS_SECCOMP 1
@@ -72,6 +82,30 @@ static void set_trace_options(pid_t pid) {
 
 static void continue_tracee(pid_t pid, int sig) {
     (void)ptrace(PTRACE_CONT, pid, 0, (void *)(uintptr_t)(unsigned int)sig);
+}
+
+/*
+ * A suppressed seccomp SIGSYS leaves the syscall return register with its
+ * argument value.  glibc reads that as a result (clone3 would even look like
+ * a successful fork), so write the ENOSYS fallback it expects.
+ */
+static void set_enosys_return(pid_t pid) {
+    unsigned long long regs[64];
+    struct iovec iov;
+    memset(regs, 0, sizeof(regs));
+    iov.iov_base = regs;
+    iov.iov_len = sizeof(regs);
+    if (ptrace(PTRACE_GETREGSET, pid, (void *)(uintptr_t)NT_PRSTATUS, &iov) != 0) return;
+#if defined(__aarch64__)
+    const size_t return_index = 0; /* x0 */
+#elif defined(__x86_64__)
+    const size_t return_index = 10; /* rax */
+#else
+#error "unsupported architecture"
+#endif
+    if (return_index >= iov.iov_len / sizeof(regs[0])) return;
+    regs[return_index] = (unsigned long long)(long)-ENOSYS;
+    (void)ptrace(PTRACE_SETREGSET, pid, (void *)(uintptr_t)NT_PRSTATUS, &iov);
 }
 
 static int install_signal_forwarding(void) {
@@ -169,7 +203,8 @@ int main(int argc, char **argv) {
             }
             if (got == 0 && code == SYS_SECCOMP) {
                 log_caught(syscall_nr, code);
-                /* Suppress the signal: the trapped syscall returns -ENOSYS. */
+                /* Suppress the signal and make the trapped syscall return -ENOSYS. */
+                set_enosys_return(pid);
                 continue_tracee(pid, 0);
             } else {
                 /* A real SIGSYS, not seccomp: deliver it unchanged. */
