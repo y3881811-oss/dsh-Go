@@ -117,27 +117,50 @@ jobs:
           set -euo pipefail
           sdk="$ANDROID_HOME"
           adb="$sdk/platform-tools/adb"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android9/android-user"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force \
-            --name api28 --package "system-images;android-28;default;x86_64" --abi x86_64 >/dev/null
+            --name api28 --package "system-images;android-28;default;x86_64" --abi x86_64
+          ls -la "$ANDROID_AVD_HOME"
+          "$sdk/cmdline-tools/latest/bin/avdmanager" list avd
           accel="-accel on"
           if [ ! -e /dev/kvm ]; then accel="-accel off"; fi
           "$sdk/emulator/emulator" -avd api28 $accel -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect -memory 2048 \
             > "$RUNNER_TEMP/android9/emulator.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/android9/emulator.pid"
-          "$adb" wait-for-device
-          booted=0
-          for _ in $(seq 1 150); do
-            if [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
-              booted=1
-              break
-            fi
-            if ! kill -0 "$(cat "$RUNNER_TEMP/android9/emulator.pid")" 2>/dev/null; then
-              echo "emulator exited"
+          emu=$!
+          echo "$emu" > "$RUNNER_TEMP/android9/emulator.pid"
+          ready=0
+          for _ in $(seq 1 60); do
+            if ! kill -0 "$emu" 2>/dev/null; then
+              echo "emulator exited before adb connected"
               tail -100 "$RUNNER_TEMP/android9/emulator.log"
               exit 1
             fi
-            sleep 4
+            if [ "$("$adb" get-state 2>/dev/null | tr -d '\r' || true)" = "device" ]; then
+              ready=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ready" != "1" ]; then
+            echo "adb never saw the emulator"
+            tail -100 "$RUNNER_TEMP/android9/emulator.log"
+            exit 1
+          fi
+          booted=0
+          for _ in $(seq 1 180); do
+            if [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = "1" ]; then
+              booted=1
+              break
+            fi
+            if ! kill -0 "$emu" 2>/dev/null; then
+              echo "emulator exited during boot"
+              tail -100 "$RUNNER_TEMP/android9/emulator.log"
+              exit 1
+            fi
+            sleep 3
           done
           if [ "$booted" != "1" ]; then
             echo "emulator did not finish booting"
@@ -145,7 +168,7 @@ jobs:
             exit 1
           fi
           "$adb" root || true
-          "$adb" wait-for-device
+          timeout 60 "$adb" wait-for-device
           "$adb" shell setenforce 1 || true
           echo "sdk=$("$adb" shell getprop ro.build.version.sdk | tr -d '\r')"
           echo "selinux=$("$adb" shell getenforce | tr -d '\r')"
