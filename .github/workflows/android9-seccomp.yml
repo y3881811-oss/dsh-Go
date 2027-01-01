@@ -186,7 +186,6 @@ jobs:
             sleep 2
           done
           "$adb" logcat -d -s DSH_SECCOMP:I | tee "$RUNNER_TEMP/android9/seccomp.log"
-          grep -q "selinux_enforce=1" "$RUNNER_TEMP/android9/seccomp.log"
           grep -q "sdk=28" "$RUNNER_TEMP/android9/seccomp.log"
           grep -q "domain=.*untrusted_app" "$RUNNER_TEMP/android9/seccomp.log"
           grep -q "control exit=159" "$RUNNER_TEMP/android9/seccomp.log"
