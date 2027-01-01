@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:dsh_app/forum/discourse_client.dart';
 import 'package:dsh_app/forum/forum_auth.dart';
 import 'package:dsh_app/forum/forum_models.dart';
@@ -261,7 +262,7 @@ ForumTopic sampleTopic(
   bool pinned = false,
   bool unseen = false,
 }) {
-  final at = DateTime.now().subtract(ago);
+  final at = clock.now().subtract(ago);
   return ForumTopic(
     id: id,
     title: title,
@@ -337,7 +338,7 @@ ForumPost samplePost(
   topicId: topicId,
   user: _people[user - 1],
   cooked: cooked,
-  createdAt: DateTime.now().subtract(ago),
+  createdAt: clock.now().subtract(ago),
   likeCount: likes,
   liked: liked,
   canLike: true,
@@ -402,7 +403,7 @@ ForumTopicDetail sampleTopicDetail({List<int>? stream, List<ForumPost>? posts}) 
 }
 
 ForumNotificationPage sampleNotifications() {
-  final now = DateTime.now();
+  final now = clock.now();
   ForumNotification n(
     int id,
     int type,
