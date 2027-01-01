@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
             Log.i(TAG, "staged=" + runner);
             runTool("control", test);
             runTool("runner", runner, test);
+            runTool("exec", runner, "/system/bin/sh", "-c", "exec \"$1\"", "sh", test);
         } catch (Throwable t) {
             Log.e(TAG, "error: " + t, t);
         }

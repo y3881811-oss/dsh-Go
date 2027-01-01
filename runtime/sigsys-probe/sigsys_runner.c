@@ -35,6 +35,9 @@
 #ifndef NT_PRSTATUS
 #define NT_PRSTATUS 1
 #endif
+#ifndef PTRACE_O_TRACEEXEC
+#define PTRACE_O_TRACEEXEC 0x00000010
+#endif
 
 #define SYS_SECCOMP 1
 
@@ -69,7 +72,8 @@ static void log_caught(int syscall_nr, int code) {
 }
 
 static long trace_options(void) {
-    long options = PTRACE_O_TRACECLONE | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK;
+    long options = PTRACE_O_TRACECLONE | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK |
+        PTRACE_O_TRACEEXEC;
 #ifdef PTRACE_O_EXITKILL
     options |= PTRACE_O_EXITKILL;
 #endif

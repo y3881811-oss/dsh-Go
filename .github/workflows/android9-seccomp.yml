@@ -62,6 +62,15 @@ jobs:
           grep -q "rseq: rc=-1 errno=38" "$RUNNER_TEMP/android9/runner.log"
           grep -q "clone3: rc=-1 errno=38" "$RUNNER_TEMP/android9/runner.log"
           grep -q "trap_test: done" "$RUNNER_TEMP/android9/runner.log"
+      - name: Runner survives execs in child processes
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/android9/sigsys-runner" /bin/sh -c 'exec "$1"' sh "$RUNNER_TEMP/android9/trap-test" \
+            > "$RUNNER_TEMP/android9/exec.log" 2>&1
+          cat "$RUNNER_TEMP/android9/exec.log"
+          grep -q "runner armed" "$RUNNER_TEMP/android9/exec.log"
+          grep -q "caught syscall=99 code=1" "$RUNNER_TEMP/android9/exec.log"
+          grep -q "trap_test: done" "$RUNNER_TEMP/android9/exec.log"
 
   emulator-x86_64:
     name: API 28 x86_64 emulator (SELinux + app seccomp)
@@ -212,6 +221,8 @@ jobs:
           grep -q "set_robust_list: rc=-1 errno=38" "$RUNNER_TEMP/android9/seccomp.log"
           grep -q "rseq: rc=-1 errno=38" "$RUNNER_TEMP/android9/seccomp.log"
           grep -q "trap_test: done" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "exec exit=0" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "exec> .*trap_test: done" "$RUNNER_TEMP/android9/seccomp.log"
       - name: Stop the emulator
         if: always()
         run: |
