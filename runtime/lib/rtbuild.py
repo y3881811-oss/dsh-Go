@@ -32,6 +32,12 @@ DSH_GO_BRIDGE = "/opt/dsh-go/dsh-go-bridge"
 # runtime/boot/boot-cache.mjs: path cache for `dsh web` while it boots, preloaded by the dsh shim.
 BOOT_CACHE = "/opt/dsh-go/boot-cache.mjs"
 BOOT_CACHE_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "boot-cache.mjs")
+BOOT_RESOLVE = "/opt/dsh-go/boot-resolve.mjs"
+BOOT_RESOLVE_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "boot-resolve.mjs")
+BOOT_METADATA = "/opt/dsh-go/boot-metadata.mjs"
+BOOT_METADATA_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "boot-metadata.mjs")
+BOOT_EARLY_URL = "/opt/dsh-go/boot-early-url.mjs"
+BOOT_EARLY_URL_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "boot-early-url.mjs")
 LOCAL_WEB = "/opt/dsh-go/local-web.mjs"
 LOCAL_WEB_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "local-web.mjs")
 DIRECT_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "direct")
@@ -904,6 +910,10 @@ def dsh_drop_reason(rel, abi, prune_dev):
     if parts[:2] == ["node_modules", "@deepseek-ai"] and len(parts) > 2:
         package, path = "/".join(parts[1:3]), "/".join(parts[3:])
         cpu = ABI[abi]["npm_cpu"]
+        # The app ships Chinese and English only; plugin display metadata for the other
+        # languages is still installed but is read on every boot.
+        if len(parts) == 5 and parts[3] == "locale" and parts[4].endswith(".json") and parts[4] not in ("en.json", "zh.json"):
+            return "unused-locale"
         if package in ANDROID_DESKTOP_PACKAGES:
             return "desktop-package"
         if package.startswith("@deepseek-ai/libreoffice-kit-") and package != f"@deepseek-ai/libreoffice-kit-linux-{cpu}-glibc":
@@ -1071,6 +1081,12 @@ def overlay_entries(runtime_info, with_python=False, with_pnpm=False, with_bridg
     # and DSH resolves the read-only /opt tree thousands of times while it boots.
     with open(BOOT_CACHE_SRC, "rb") as src:
         E[BOOT_CACHE.lstrip("/")] = Entry("file", 0o644, data=src.read(), origin="overlay")
+    with open(BOOT_RESOLVE_SRC, "rb") as src:
+        E[BOOT_RESOLVE.lstrip("/")] = Entry("file", 0o644, data=src.read(), origin="overlay")
+    with open(BOOT_METADATA_SRC, "rb") as src:
+        E[BOOT_METADATA.lstrip("/")] = Entry("file", 0o644, data=src.read(), origin="overlay")
+    with open(BOOT_EARLY_URL_SRC, "rb") as src:
+        E[BOOT_EARLY_URL.lstrip("/")] = Entry("file", 0o644, data=src.read(), origin="overlay")
     with open(LOCAL_WEB_SRC, "rb") as src:
         E[LOCAL_WEB.lstrip("/")] = Entry("file", 0o644, data=src.read(), origin="overlay")
     # Immutable direct-engine input; Android's per-install path config and

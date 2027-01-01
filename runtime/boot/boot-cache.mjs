@@ -11,6 +11,11 @@
 // DSH is stopped; the app's own files under /opt/dsh-app are written before the launch, and are
 // not cached anyway). Symbolic links are followed only into ROOTS; ambiguous path
 // spellings and links outside those trees fall back to node:fs.
+// Memoize Node's ESM resolution and DSH's plugin metadata/YAML reads for this boot's module
+// tree; both are inert outside the shim's web launch.
+import './boot-resolve.mjs';
+import './boot-metadata.mjs';
+import './boot-early-url.mjs';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { posix } from 'node:path';
