@@ -319,6 +319,10 @@ object DirectLaunch {
         directEnv["DSH_GO_RUNTIME_ROOT"] = rootPath
         directEnv["DSH_GO_DIRECT_ROOTFS"] = rootPath
         directEnv["DSH_GO_DIRECT_MAIN"] = "1"
+        // glibc 2.39 registers rseq from ld.so before preload constructors run.
+        // Android 9's app seccomp policy has no rseq (Linux 4.18+), so the
+        // loader dies with SIGSYS before any probe can install a handler.
+        directEnv["GLIBC_TUNABLES"] = "glibc.pthread.rseq=0"
         val probe = if (nativeLibraryDir != null) File(nativeLibraryDir, SIGSYS_PROBE).takeIf { it.isFile } else null
         val launch = ArrayList<String>()
         launch += listOf(loader, "--library-path", libraries)

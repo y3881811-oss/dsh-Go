@@ -250,6 +250,7 @@ class DirectLaunchTest {
             assertTrue(preloadAt >= 0)
             assertEquals(probe.path, plan.argv[preloadAt + 1])
             assertFalse(plan.environment.containsKey("LD_PRELOAD"))
+            assertEquals("glibc.pthread.rseq=0", plan.environment["GLIBC_TUNABLES"])
             assertEquals("--dns-result-order=ipv4first --max-old-space-size=1536", plan.environment["NODE_OPTIONS"])
             assertEquals("2", plan.environment["UV_THREADPOOL_SIZE"])
             assertEquals("$path/root/.cache/node-compile-cache", plan.environment["NODE_COMPILE_CACHE"])
