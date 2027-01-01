@@ -50,8 +50,10 @@ jobs:
       android: ${{ (steps.scope.outputs.all == 'true' || steps.filter.outputs.android == 'true') && !startsWith(github.head_ref, 'pro/') }}
       startup_policy: ${{ (steps.scope.outputs.all == 'true' || steps.filter.outputs.startup_policy == 'true') && !startsWith(github.head_ref, 'pro/') }}
       packages: ${{ (steps.scope.outputs.all == 'true' || steps.filter.outputs.packages == 'true') && !startsWith(github.head_ref, 'pro/') }}
-      # The packages whose tests a pull request runs; a push (or an empty file list) runs all four.
+      # The packages whose tests a pull request runs; a push (or an empty file list) runs all three.
       dart_packages: ${{ steps.scope.outputs.all == 'true' && 'dsh_client dsh_remote dartssh2' || format('{0} {1} {2}', steps.filter.outputs.pkg_client == 'true' && 'dsh_client' || '', steps.filter.outputs.pkg_remote == 'true' && 'dsh_remote' || '', steps.filter.outputs.pkg_ssh == 'true' && 'dartssh2' || '') }}
+      # JSON list for the Dart package test matrix.
+      dart_matrix: ${{ steps.dart_matrix.outputs.json }}
       ios_runtime: ${{ steps.filter.outputs.ios_runtime == 'true' && !startsWith(github.head_ref, 'pro/') }}
       workflow_only: ${{ steps.yml.outputs.only }}
     steps:
@@ -124,6 +126,24 @@ jobs:
             all=false
           fi
           echo "all=$all" >> "$GITHUB_OUTPUT"
+      - id: dart_matrix
+        env:
+          ALL: ${{ steps.scope.outputs.all }}
+          PKG_CLIENT: ${{ steps.filter.outputs.pkg_client }}
+          PKG_REMOTE: ${{ steps.filter.outputs.pkg_remote }}
+          PKG_SSH: ${{ steps.filter.outputs.pkg_ssh }}
+        run: |
+          set -euo pipefail
+          pkgs=()
+          if [ "$ALL" = "true" ] || [ "$PKG_CLIENT" = "true" ]; then pkgs+=(dsh_client); fi
+          if [ "$ALL" = "true" ] || [ "$PKG_REMOTE" = "true" ]; then pkgs+=(dsh_remote); fi
+          if [ "$ALL" = "true" ] || [ "$PKG_SSH" = "true" ]; then pkgs+=(dartssh2); fi
+          if [ ${#pkgs[@]} -eq 0 ]; then
+            echo 'json=[]' >> "$GITHUB_OUTPUT"
+          else
+            json=$(printf '"%s",' "${pkgs[@]}")
+            echo "json=[${json%,}]" >> "$GITHUB_OUTPUT"
+          fi
 
   ios-runtime:
     name: iOS runtime regression
@@ -385,11 +405,15 @@ jobs:
           retention-days: 7
 
   dart:
-    name: Dart packages
+    name: Dart packages (${{ matrix.package }})
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: needs.changes.outputs.packages == 'true' && needs.changes.outputs.dart_packages != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.changes.outputs.dart_matrix) }}
     env:
       PUB_HOSTED_URL: https://pub.flutter-io.cn # The registry these two lockfiles were resolved from.
     steps:
@@ -406,63 +430,40 @@ jobs:
             hooks-shared-client-${{ runner.os }}-${{ runner.arch }}-
       - name: Dependencies, and OpenSSH for the transport interoperability tests
         env:
-          PACKAGES: ${{ needs.changes.outputs.dart_packages }}
+          PACKAGE: ${{ matrix.package }}
         run: |
-          for pkg in $PACKAGES; do
-            if [ "$pkg" = dartssh2 ]; then
-              (cd packages/dartssh2 && PUB_HOSTED_URL=https://pub.dev dart pub get)
-            else
-              (cd "packages/$pkg" && dart pub get --enforce-lockfile)
-            fi
-          done
+          if [ "$PACKAGE" = dartssh2 ]; then
+            (cd "packages/$PACKAGE" && PUB_HOSTED_URL=https://pub.dev dart pub get)
+          else
+            (cd "packages/$PACKAGE" && dart pub get --enforce-lockfile)
+          fi
           # The runner image has sshd; apt only if one day it does not (its mirror can stall for minutes).
           command -v sshd > /dev/null || { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends openssh-server; }
           sudo mkdir -p /run/sshd
       - name: Mailbox cleanup and recovery
-        if: contains(needs.changes.outputs.dart_packages, 'dsh_remote')
+        if: matrix.package == 'dsh_remote'
         working-directory: services/share-worker
         env:
           TEST_DART_PACKAGE_CONFIG: ${{ github.workspace }}/packages/dsh_remote/.dart_tool/package_config.json
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           node node_modules/vitest/vitest.mjs run test/fish-mail-cleanup.test.ts
-      # The packages share nothing and dsh_tavern alone is most of the time: side by side, each
-      # with its own log, printed in order afterwards.
-      - name: Analyze and test the packages side by side
+      - name: Analyze and test ${{ matrix.package }}
         env:
-          PACKAGES: ${{ needs.changes.outputs.dart_packages }}
+          PACKAGE: ${{ matrix.package }}
         run: |
-          read -ra names <<< "$PACKAGES"
-          pids=()
-          for pkg in "${names[@]}"; do
-            (
-              cd "packages/$pkg"
-              if [ "$pkg" = dartssh2 ]; then
-                # SSH compression and OpenSSH interoperability.
-                export SSH_COMPRESSION_TEST=1 PUB_HOSTED_URL=https://pub.dev
-                dart analyze
-                dart test
-                dart test --platform chrome test/src/ssh_compression_web_test.dart
-              else
-                dart analyze
-                dart test
-              fi
-            ) > "$RUNNER_TEMP/$pkg.log" 2>&1 &
-            pids+=($!)
-          done
-          failed=0
-          for i in "${!names[@]}"; do
-            status=0
-            wait "${pids[$i]}" || status=$?
-            echo "::group::${names[$i]}: exit $status"
-            cat "$RUNNER_TEMP/${names[$i]}.log"
-            echo "::endgroup::"
-            if [ "$status" -ne 0 ]; then
-              echo "::error::packages/${names[$i]} failed; its log is in the group above"
-              failed=1
-            fi
-          done
-          exit "$failed"
+          set -euo pipefail
+          cd "packages/$PACKAGE"
+          if [ "$PACKAGE" = dartssh2 ]; then
+            # SSH compression and OpenSSH interoperability.
+            export SSH_COMPRESSION_TEST=1 PUB_HOSTED_URL=https://pub.dev
+            dart analyze
+            dart test
+            dart test --platform chrome test/src/ssh_compression_web_test.dart
+          else
+            dart analyze
+            dart test
+          fi
 
   # The memory replay reads the engine report these unit tests write, so it runs in the
   # same job: no artifact round trip through GitHub (which the local runner's link drops
