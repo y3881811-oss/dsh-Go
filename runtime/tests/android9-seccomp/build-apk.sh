@@ -29,6 +29,12 @@ clang="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
   -Wl,--build-id=none -Wl,-z,noexecstack -fuse-ld=lld \
   "$repo/runtime/sigsys-probe/seccomp_trap_test.c" \
   -o "$out/apkroot/lib/x86_64/libdsh-seccomp-trap.so"
+# Named libproot.so on purpose: the runner detaches that executable name so
+# PRoot can install its own ptrace tracer.
+"$clang" --target=x86_64-linux-android$api -O2 -fPIE -pie -Wall -Wextra -Werror \
+  -Wl,--build-id=none -Wl,-z,noexecstack -fuse-ld=lld \
+  "$repo/runtime/sigsys-probe/ptrace_client_test.c" \
+  -o "$out/apkroot/lib/x86_64/libproot.so"
 
 javac -source 8 -target 8 -Xlint:-options -classpath "$android_jar" -d "$out/classes" "$here/MainActivity.java"
 "$bt/d8" --lib "$android_jar" --min-api $api --output "$out/dex" $(find "$out/classes" -name '*.class' -print)
@@ -37,7 +43,7 @@ mv "$out/dex/classes.dex" "$out/apkroot/classes.dex"
 "$bt/aapt2" link --manifest "$here/AndroidManifest.xml" -I "$android_jar" \
   --min-sdk-version $api --target-sdk-version $api -o "$out/base.apk"
 (cd "$out/apkroot" && zip -q -X "$out/base.apk" classes.dex \
-  lib/x86_64/libdsh-sigsys-runner.so lib/x86_64/libdsh-seccomp-trap.so)
+  lib/x86_64/libdsh-sigsys-runner.so lib/x86_64/libdsh-seccomp-trap.so lib/x86_64/libproot.so)
 "$bt/zipalign" -f -p 4 "$out/base.apk" "$out/aligned.apk"
 
 keytool -genkeypair -keystore "$out/debug.jks" -storepass android -keypass android \

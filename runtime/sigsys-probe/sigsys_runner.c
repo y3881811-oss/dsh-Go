@@ -38,6 +38,9 @@
 #ifndef PTRACE_O_TRACEEXEC
 #define PTRACE_O_TRACEEXEC 0x00000010
 #endif
+#ifndef PTRACE_EVENT_EXEC
+#define PTRACE_EVENT_EXEC 4
+#endif
 
 #define SYS_SECCOMP 1
 
@@ -86,6 +89,25 @@ static void set_trace_options(pid_t pid) {
 
 static void continue_tracee(pid_t pid, int sig) {
     (void)ptrace(PTRACE_CONT, pid, 0, (void *)(uintptr_t)(unsigned int)sig);
+}
+
+/* PRoot is itself a ptrace tracer; a traced PRoot cannot call PTRACE_TRACEME. */
+static int is_proot_exec(pid_t pid) {
+    char link[64];
+    char path[512];
+    int n = snprintf(link, sizeof(link), "/proc/%d/exe", (int)pid);
+    if (n <= 0 || n >= (int)sizeof(link)) return 0;
+    ssize_t len = readlink(link, path, sizeof(path) - 1);
+    if (len <= 0) return 0;
+    path[len] = '\0';
+    const char *base = strrchr(path, '/');
+    base = base == 0 ? path : base + 1;
+    return strcmp(base, "libproot.so") == 0;
+}
+
+static void detach_ptrace_client(pid_t pid) {
+    write_log("[dsh-sigsys-probe] detaching ptrace client\n");
+    (void)ptrace(PTRACE_DETACH, pid, 0, 0);
 }
 
 /*
@@ -185,6 +207,10 @@ int main(int argc, char **argv) {
         int sig = WSTOPSIG(status);
         unsigned int event = (unsigned int)status >> 16;
         if (sig == SIGTRAP && event != 0) {
+            if (event == PTRACE_EVENT_EXEC && is_proot_exec(pid)) {
+                detach_ptrace_client(pid);
+                continue;
+            }
             /* clone/fork/vfork/exec notification: keep running. */
             continue_tracee(pid, 0);
             continue;

@@ -87,6 +87,8 @@ public class MainActivity extends Activity {
             runTool("control", test);
             runTool("runner", runner, test);
             runTool("exec", runner, "/system/bin/sh", "-c", "exec \"$1\"", "sh", test);
+            String prootTest = stage(lib, "libproot.so");
+            runTool("ptrace", runner, "/system/bin/sh", "-c", "exec \"$1\"", "sh", prootTest);
         } catch (Throwable t) {
             Log.e(TAG, "error: " + t, t);
         }
