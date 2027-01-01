@@ -32,6 +32,26 @@ ABIS = {
     "arm64-v8a": ("aarch64", 183),
     "x86_64": ("x86_64", 62),
 }
+RUNNER_COMPILE_FLAGS = [
+    "-O2",
+    "-fPIE",
+    "-fvisibility=hidden",
+    "-fno-asynchronous-unwind-tables",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+]
+RUNNER_LINK_FLAGS = [
+    "-pie",
+    "-fuse-ld=lld",
+    "-Wl,--build-id=none",
+    "-Wl,--as-needed",
+    "-Wl,-z,noexecstack",
+    "-Wl,-z,relro",
+    "-Wl,-z,now",
+    "-Wl,-z,max-page-size=16384",
+    "-Wl,-soname,libdsh-sigsys-runner.so",
+]
 COMPILE_FLAGS = [
     "-O2",
     "-fPIC",
@@ -110,6 +130,36 @@ def audit_artifact(path, abi):
     }
 
 
+def audit_runner(path, abi):
+    data = path.read_bytes()
+    elf = Elf(data)
+    _, machine = ABIS[abi]
+    if elf.bits != 64 or elf.type != 3 or elf.machine != machine:
+        raise ValueError(f"{abi}: expected a 64-bit PIE (ET_DYN) for machine {machine}")
+    if elf.interp() != "/system/bin/linker64":
+        raise ValueError(f"{abi}: unexpected PT_INTERP: {elf.interp()!r}")
+    needed = elf.dyn_strings()["needed"]
+    extra = [lib for lib in needed if lib not in ("libc.so", "libdl.so")]
+    if extra:
+        raise ValueError(f"{abi}: unexpected DT_NEEDED libraries: {extra}")
+    loads = [segment for segment in elf.phdrs if segment["type"] == 1]
+    if not loads or any(
+        segment["align"] < 16384
+        or segment["align"] % 16384 != 0
+        or (segment["vaddr"] - segment["offset"]) % 16384 != 0
+        for segment in loads
+    ):
+        raise ValueError(f"{abi}: PT_LOAD is not 16 KiB aligned")
+    return {
+        "abi": abi,
+        "path": f"jniLibs/{abi}/libdsh-sigsys-runner.so",
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "bytes": len(data),
+        "needed": needed,
+        "minLoadAlign": min(segment["align"] for segment in loads),
+    }
+
+
 def publish(staged, output):
     previous = output.with_name(output.name + ".previous")
     shutil.rmtree(previous, ignore_errors=True)
@@ -127,8 +177,9 @@ def publish(staged, output):
 def build(runtime, ndk, output=None):
     tools, revision = toolchain(ndk)
     src = runtime / "sigsys-probe" / "sigsys_probe.c"
-    if not src.is_file():
-        raise ValueError("missing source: " + str(src))
+    runner_src = runtime / "sigsys-probe" / "sigsys_runner.c"
+    if not src.is_file() or not runner_src.is_file():
+        raise ValueError("missing probe/runner source")
     output = output or (runtime / "out-sigsys")
     work = runtime / ".work"
     work.mkdir(parents=True, exist_ok=True)
@@ -151,9 +202,24 @@ def build(runtime, ndk, output=None):
             )
             subprocess.run([str(tools["llvm-strip"]), str(artifact)], check=True)
             artifacts.append(audit_artifact(artifact, abi))
+
+            runner_obj = scratch / f"sigsys_runner_{abi}.o"
+            runner_target = f"--target={arch}-linux-android{ANDROID_API}"
+            subprocess.run(
+                [str(tools["clang"]), runner_target, *RUNNER_COMPILE_FLAGS, "-c", str(runner_src), "-o", str(runner_obj)],
+                check=True,
+            )
+            runner_artifact = staged / "jniLibs" / abi / "libdsh-sigsys-runner.so"
+            runner_artifact.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(
+                [str(tools["clang"]), runner_target, *RUNNER_LINK_FLAGS, str(runner_obj), "-o", str(runner_artifact)],
+                check=True,
+            )
+            subprocess.run([str(tools["llvm-strip"]), str(runner_artifact)], check=True)
+            artifacts.append(audit_runner(runner_artifact, abi))
         manifest = {
             "schema": 1,
-            "sourceSha256": hashlib.sha256(src.read_bytes()).hexdigest(),
+            "sourceSha256": hashlib.sha256(src.read_bytes()).hexdigest() + ":" + hashlib.sha256(runner_src.read_bytes()).hexdigest(),
             "androidApi": ANDROID_API,
             "ndkVersion": revision,
             "artifacts": artifacts,

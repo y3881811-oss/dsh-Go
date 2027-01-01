@@ -15,6 +15,8 @@ object DirectLaunch {
     const val PROOT_DNS = "/opt/dsh-go/direct/proot-dns.mjs"
     /** Optional diagnostic library: logs the trapped syscall on a seccomp SIGSYS. */
     const val SIGSYS_PROBE = "libdsh-sigsys-probe.so"
+    /** Optional ptrace wrapper: suppresses early seccomp SIGSYS so glibc can fall back. */
+    const val SIGSYS_RUNNER = "libdsh-sigsys-runner.so"
     private const val OWNED = "opt/dsh-app/direct"
 
     /** Fallback reason: Direct already failed to launch here with this runtime. */
@@ -324,7 +326,9 @@ object DirectLaunch {
         // loader dies with SIGSYS before any probe can install a handler.
         directEnv["GLIBC_TUNABLES"] = "glibc.pthread.rseq=0"
         val probe = if (nativeLibraryDir != null) File(nativeLibraryDir, SIGSYS_PROBE).takeIf { it.isFile } else null
+        val runner = if (nativeLibraryDir != null) File(nativeLibraryDir, SIGSYS_RUNNER).takeIf { it.isFile } else null
         val launch = ArrayList<String>()
+        if (runner != null) launch += runner.path
         launch += listOf(loader, "--library-path", libraries)
         if (probe != null) launch += listOf("--preload", probe.path)
         launch += listOf(node, "--import=$preload", "$rootPath/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js")

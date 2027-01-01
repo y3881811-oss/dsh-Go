@@ -245,7 +245,10 @@ class DirectLaunchTest {
                 "/bin/sh", "-c", command)
             val lib = File(root, "native-lib").apply { mkdirs() }
             val probe = File(lib, DirectLaunch.SIGSYS_PROBE).apply { writeText("probe fixture") }
+            val runner = File(lib, DirectLaunch.SIGSYS_RUNNER).apply { writeText("runner fixture") }
             val plan = DirectLaunch.prepare(root, "x86_64", argv, mapOf("PROOT_TMP_DIR" to "/tmp/proot"), hostShell = "/bin/sh", nativeLibraryDir = lib.path)
+            assertEquals(runner.path, plan.argv[0])
+            assertEquals(File(root, DirectLaunch.loaderPath("x86_64")).path, plan.argv[1])
             val preloadAt = plan.argv.indexOf("--preload")
             assertTrue(preloadAt >= 0)
             assertEquals(probe.path, plan.argv[preloadAt + 1])
