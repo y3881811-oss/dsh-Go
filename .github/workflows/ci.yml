@@ -469,13 +469,30 @@ jobs:
   # same job: no artifact round trip through GitHub (which the local runner's link drops
   # now and then), and no second checkout and queue.
   android:
-    name: Android JVM
+    name: Android JVM (${{ matrix.group }})
     # Gradle starts several JVMs (~4.5 GB). On the hosted runner it runs beside
     # the Flutter shards instead of after them, and costs this machine no memory.
     needs: changes
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: runtime
+            includes: io.github.ccch1mneyyy.dsh_app.runtime
+          - group: files-other
+            includes: io.github.ccch1mneyyy.dsh_app.diagnostics,io.github.ccch1mneyyy.dsh_app.files,io.github.ccch1mneyyy.dsh_app.icons,io.github.ccch1mneyyy.dsh_app.islands,io.github.ccch1mneyyy.dsh_app.launch,io.github.ccch1mneyyy.dsh_app.links,io.github.ccch1mneyyy.dsh_app.media,io.github.ccch1mneyyy.dsh_app.mlkit,io.github.ccch1mneyyy.dsh_app.nativefiles,io.github.ccch1mneyyy.dsh_app.nativemedia,io.github.ccch1mneyyy.dsh_app.notify,io.github.ccch1mneyyy.dsh_app.performance,io.github.ccch1mneyyy.dsh_app.pet,io.github.ccch1mneyyy.dsh_app.remote,io.github.ccch1mneyyy.dsh_app.root,io.github.ccch1mneyyy.dsh_app.share,io.github.ccch1mneyyy.dsh_app.shortcuts,io.github.ccch1mneyyy.dsh_app.text,io.github.ccch1mneyyy.dsh_app.update,io.github.ccch1mneyyy.dsh_app.usage,io.github.ccch1mneyyy.dsh_app.web
+          - group: phone-core
+            includes: io.github.ccch1mneyyy.dsh_app.phone
+            excludes: io.github.ccch1mneyyy.dsh_app.phone.a11y,io.github.ccch1mneyyy.dsh_app.phone.background,io.github.ccch1mneyyy.dsh_app.phone.benchmark,io.github.ccch1mneyyy.dsh_app.phone.runtime,io.github.ccch1mneyyy.dsh_app.phone.selfcheck,io.github.ccch1mneyyy.dsh_app.phone.shell,io.github.ccch1mneyyy.dsh_app.phone.skills,io.github.ccch1mneyyy.dsh_app.phone.skydive,io.github.ccch1mneyyy.dsh_app.phone.trace
+          - group: phone-background
+            includes: io.github.ccch1mneyyy.dsh_app.phone.background
+          - group: phone-a11y
+            includes: io.github.ccch1mneyyy.dsh_app.phone.a11y
+          - group: phone-skills
+            includes: io.github.ccch1mneyyy.dsh_app.phone.skills,io.github.ccch1mneyyy.dsh_app.phone.runtime,io.github.ccch1mneyyy.dsh_app.phone.skydive,io.github.ccch1mneyyy.dsh_app.phone.benchmark,io.github.ccch1mneyyy.dsh_app.phone.trace,io.github.ccch1mneyyy.dsh_app.phone.shell,io.github.ccch1mneyyy.dsh_app.phone.selfcheck
     env:
       DSH_MAVEN_MIRRORS: 0 # The Aliyun mirrors are slow and unreliable from a US runner.
     steps:
@@ -505,19 +522,29 @@ jobs:
           gradle-version: ${{ env.GRADLE_VERSION }}
       # Without the Flutter build task: it compiles the Dart side for the APK, close to a
       # minute, and the JVM tests read none of it.
-      - working-directory: app/android
-        run: gradle --stacktrace :app:testArm64DebugUnitTest -x :app:compileFlutterBuildArm64Debug
+      - name: Run grouped JVM unit tests
+        working-directory: app/android
+        env:
+          TEST_INCLUDES: ${{ matrix.includes }}
+          TEST_EXCLUDES: ${{ matrix.excludes }}
+        run: |
+          args=()
+          if [ -n "$TEST_INCLUDES" ]; then args+=("-PdshTestIncludes=$TEST_INCLUDES"); fi
+          if [ -n "$TEST_EXCLUDES" ]; then args+=("-PdshTestExcludes=$TEST_EXCLUDES"); fi
+          gradle --stacktrace :app:testArm64DebugUnitTest -x :app:compileFlutterBuildArm64Debug "${args[@]}"
       - name: Compare simulated phone wait policies
+        if: matrix.group == 'phone-skills'
         run: |
           python3 tooling/phone_compare.py app/build/reports/phone-benchmark/core-baseline.tsv app/build/reports/phone-benchmark/core-runtime.tsv --format tsv --output app/build/reports/phone-benchmark/core-wait-comparison.tsv
           python3 tooling/phone_compare.py app/build/reports/phone-benchmark/core-baseline-events.tsv app/build/reports/phone-benchmark/core-runtime-events.tsv --format tsv --output app/build/reports/phone-benchmark/core-wait-event-comparison.tsv
       - name: Compare simulated phone request strategies
+        if: matrix.group == 'phone-skills'
         run: |
           python3 tooling/phone_compare.py app/build/reports/phone-benchmark/core-runtime.tsv app/build/reports/phone-benchmark/plan-runtime.tsv --format tsv --output app/build/reports/phone-benchmark/plan-comparison.tsv
           python3 tooling/phone_compare.py app/build/reports/phone-benchmark/core-runtime-events.tsv app/build/reports/phone-benchmark/plan-runtime-events.tsv --format tsv --output app/build/reports/phone-benchmark/plan-event-comparison.tsv
           python3 tooling/phone_compare.py app/build/reports/phone-benchmark/plan-refusal-single.tsv app/build/reports/phone-benchmark/plan-refusal-run.tsv --format tsv --output app/build/reports/phone-benchmark/plan-refusal-comparison.tsv
       - name: Collection public-result report
-        if: always()
+        if: always() && matrix.group == 'phone-skills'
         run: |
           if test -f app/build/reports/phone-benchmark/collect-until-attempt.json; then
             cat app/build/reports/phone-benchmark/collect-until-attempt.json
@@ -525,7 +552,7 @@ jobs:
             printf 'Collection benchmark NOT_RUN: no report was produced.\n'
           fi
       - name: Simulated phone counters
-        if: always()
+        if: always() && matrix.group == 'phone-skills'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: phone-device-benchmark

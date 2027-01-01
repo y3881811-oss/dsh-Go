@@ -226,6 +226,22 @@ android {
     }
 }
 
+// CI splits the local JVM suite by package; no property means run everything.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    val includePackages = providers.gradleProperty("dshTestIncludes").orNull
+    val excludePackages = providers.gradleProperty("dshTestExcludes").orNull
+    if (!includePackages.isNullOrBlank() || !excludePackages.isNullOrBlank()) {
+        filter {
+            includePackages?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.forEach {
+                includeTestsMatching("$it.*")
+            }
+            excludePackages?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.forEach {
+                excludeTestsMatching("$it.*")
+            }
+        }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
