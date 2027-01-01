@@ -80,19 +80,35 @@ jobs:
         run: |
           version=$(python3 -c 'import json;print(json.load(open("runtime/tawcroot/source.json"))["ndkVersion"])')
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Restore the pinned Android NDK cache
+        id: ndk-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ steps.ndk.outputs.version }}
+          key: ndk-${{ runner.os }}-${{ steps.ndk.outputs.version }}-${{ hashFiles('runtime/tawcroot/source.json') }}
       - name: Install Android SDK components and NDK
         run: |
           set -euo pipefail
           sdk="$ANDROID_HOME"
           mkdir -p "$RUNNER_TEMP/android9"
           yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install \
-            "platforms;android-28" "system-images;android-28;default;x86_64" "emulator" \
-            "ndk;${{ steps.ndk.outputs.version }}" >/dev/null
-          if [ ! -d "$sdk/build-tools" ] || [ -z "$(ls -A "$sdk/build-tools")" ]; then
-            "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" >/dev/null
+          packages=("platforms;android-28" "system-images;android-28;default;x86_64" "emulator")
+          if [ ! -d "$sdk/ndk/${{ steps.ndk.outputs.version }}" ]; then
+            packages+=("ndk;${{ steps.ndk.outputs.version }}")
+          else
+            echo "NDK ${{ steps.ndk.outputs.version }} restored from cache"
           fi
+          if [ ! -d "$sdk/build-tools" ] || [ -z "$(ls -A "$sdk/build-tools")" ]; then
+            packages+=("build-tools;35.0.0")
+          fi
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "${packages[@]}" >/dev/null
           ls -1 "$sdk/build-tools" "$sdk/platforms" "$sdk/ndk" | head -30
+      - name: Save the pinned Android NDK cache
+        if: steps.ndk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ steps.ndk.outputs.version }}
+          key: ${{ steps.ndk-cache.outputs.cache-primary-key }}
       - name: Select the pinned NDK
         run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${{ steps.ndk.outputs.version }}" >> "$GITHUB_ENV"
       - name: Build the x86_64 runner and trap test
