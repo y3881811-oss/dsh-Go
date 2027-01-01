@@ -1,0 +1,188 @@
+# Manual check of the Android 9 seccomp behavior behind the direct-launch
+# SIGSYS failures.  Not a PR gate.
+#
+#   arm64-policy    a GitHub arm64 Linux runner installs a filter trapping the
+#                   same syscalls as the AOSP API 28 arm64 app policy
+#                   (set_robust_list, rseq, clone3) and checks the ptrace
+#                   runner suppresses them.  The NDK has no Linux arm64 host
+#                   build, so the arm64 .so files are still built on x86_64.
+#   emulator-x86_64 boots the API 28 x86_64 emulator with KVM and runs the
+#                   same check in a real app process (SELinux domain plus the
+#                   zygote-installed app seccomp filter).
+name: Android 9 seccomp
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android9-seccomp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arm64-policy:
+    name: arm64 seccomp trap + runner
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build the host runner and trap test
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/android9"
+          gcc -O2 -Wall -Wextra -Werror \
+            -o "$RUNNER_TEMP/android9/sigsys-runner" runtime/sigsys-probe/sigsys_runner.c
+          gcc -O2 -Wall -Wextra -Werror \
+            -o "$RUNNER_TEMP/android9/trap-test" runtime/sigsys-probe/seccomp_trap_test.c
+      - name: Control process dies with SIGSYS
+        run: |
+          set +e
+          "$RUNNER_TEMP/android9/trap-test" > "$RUNNER_TEMP/android9/control.log" 2>&1
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/android9/control.log"
+          echo "control exit=$code"
+          test "$code" -eq 159
+          grep -q "trap_test: installed seccomp filter" "$RUNNER_TEMP/android9/control.log"
+      - name: Runner suppresses the traps and the syscalls return ENOSYS
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/android9/sigsys-runner" "$RUNNER_TEMP/android9/trap-test" \
+            > "$RUNNER_TEMP/android9/runner.log" 2>&1
+          cat "$RUNNER_TEMP/android9/runner.log"
+          grep -q "runner armed" "$RUNNER_TEMP/android9/runner.log"
+          grep -q "caught syscall=99 code=1" "$RUNNER_TEMP/android9/runner.log"
+          grep -q "caught syscall=293 code=1" "$RUNNER_TEMP/android9/runner.log"
+          grep -q "caught syscall=435 code=1" "$RUNNER_TEMP/android9/runner.log"
+          grep -q "set_robust_list: rc=-1 errno=38" "$RUNNER_TEMP/android9/runner.log"
+          grep -q "rseq: rc=-1 errno=38" "$RUNNER_TEMP/android9/runner.log"
+          grep -q "clone3: rc=-1 errno=38" "$RUNNER_TEMP/android9/runner.log"
+          grep -q "trap_test: done" "$RUNNER_TEMP/android9/runner.log"
+
+  emulator-x86_64:
+    name: API 28 x86_64 emulator (SELinux + app seccomp)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Read the pinned NDK version
+        id: ndk
+        run: |
+          version=$(python3 -c 'import json;print(json.load(open("runtime/tawcroot/source.json"))["ndkVersion"])')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install Android SDK components and NDK
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          mkdir -p "$RUNNER_TEMP/android9"
+          yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-28" "system-images;android-28;default;x86_64" "emulator" \
+            "ndk;${{ steps.ndk.outputs.version }}" >/dev/null
+          if [ ! -d "$sdk/build-tools" ] || [ -z "$(ls -A "$sdk/build-tools")" ]; then
+            "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" >/dev/null
+          fi
+          ls -1 "$sdk/build-tools" "$sdk/platforms" "$sdk/ndk" | head -30
+      - name: Build the x86_64 runner and trap test
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ steps.ndk.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 runtime/sigsys-probe/build.py
+          ls -l runtime/out-sigsys/jniLibs/x86_64/
+      - name: Build the test APK
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ steps.ndk.outputs.version }}
+        run: |
+          set -euo pipefail
+          bash runtime/tests/android9-seccomp/build-apk.sh "$RUNNER_TEMP/android9/apk"
+      - name: Enable KVM
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || echo "KVM is not available on this runner"
+      - name: Boot the emulator and set SELinux enforcing
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          adb="$sdk/platform-tools/adb"
+          echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force \
+            --name api28 --package "system-images;android-28;default;x86_64" --abi x86_64 >/dev/null
+          accel="-accel on"
+          if [ ! -e /dev/kvm ]; then accel="-accel off"; fi
+          "$sdk/emulator/emulator" -avd api28 $accel -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 2048 \
+            > "$RUNNER_TEMP/android9/emulator.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/android9/emulator.pid"
+          "$adb" wait-for-device
+          booted=0
+          for _ in $(seq 1 150); do
+            if [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+              booted=1
+              break
+            fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/android9/emulator.pid")" 2>/dev/null; then
+              echo "emulator exited"
+              tail -100 "$RUNNER_TEMP/android9/emulator.log"
+              exit 1
+            fi
+            sleep 4
+          done
+          if [ "$booted" != "1" ]; then
+            echo "emulator did not finish booting"
+            tail -100 "$RUNNER_TEMP/android9/emulator.log"
+            exit 1
+          fi
+          "$adb" root || true
+          "$adb" wait-for-device
+          "$adb" shell setenforce 1 || true
+          echo "sdk=$("$adb" shell getprop ro.build.version.sdk | tr -d '\r')"
+          echo "selinux=$("$adb" shell getenforce | tr -d '\r')"
+          test "$("$adb" shell getenforce | tr -d '\r')" = "Enforcing"
+      - name: Run the check in an app process
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          adb="$sdk/platform-tools/adb"
+          "$adb" install -r "$RUNNER_TEMP/android9/apk/seccomp-test.apk"
+          "$adb" logcat -c
+          "$adb" shell am start -W -n io.github.ccch1mneyyy.dsh.seccomptest/.MainActivity
+          for _ in $(seq 1 60); do
+            if "$adb" logcat -d -s DSH_SECCOMP:I | grep -q "DONE"; then break; fi
+            sleep 2
+          done
+          "$adb" logcat -d -s DSH_SECCOMP:I | tee "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "selinux_enforce=1" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "sdk=28" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "domain=.*untrusted_app" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "control exit=159" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "control> .*trap_test: installed seccomp filter" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "runner exit=0" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "caught syscall=273 code=1" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "caught syscall=334 code=1" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "set_robust_list: rc=-1 errno=38" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "rseq: rc=-1 errno=38" "$RUNNER_TEMP/android9/seccomp.log"
+          grep -q "trap_test: done" "$RUNNER_TEMP/android9/seccomp.log"
+      - name: Stop the emulator
+        if: always()
+        run: |
+          "$ANDROID_HOME/platform-tools/adb" emu kill || true
+          if [ -f "$RUNNER_TEMP/android9/emulator.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/android9/emulator.pid")" 2>/dev/null || true
+          fi
+          if [ -f "$RUNNER_TEMP/android9/emulator.log" ]; then
+            tail -30 "$RUNNER_TEMP/android9/emulator.log" || true
+          fi
