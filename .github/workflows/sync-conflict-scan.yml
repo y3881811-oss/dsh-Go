@@ -1,0 +1,91 @@
+name: Scan upstream sync conflicts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-conflict-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Merge upstream and report conflicts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Attempt upstream merge and collect conflicts
+        id: scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/upstream-scan"
+          mkdir -p "$out"
+          upstream="https://github.com/ccch1mneyyy/dsh-Go.git"
+          ref="refs/remotes/upstream/main"
+
+          git fetch --no-tags "$upstream" "main:$ref"
+          fork=$(git rev-parse HEAD)
+          up=$(git rev-parse "$ref")
+          base=$(git merge-base HEAD "$ref")
+
+          set +e
+          git merge --no-commit --no-ff "$ref" > "$out/merge.log" 2>&1
+          merge_code=$?
+          set -e
+
+          git diff --name-only --diff-filter=U > "$out/conflicts.txt" || true
+          count=$(grep -c . "$out/conflicts.txt" || true)
+          git status --porcelain=v1 > "$out/status.txt"
+          git ls-files -u > "$out/stages.txt"
+          git diff --cc > "$out/conflict-diff.txt" || true
+          git log --oneline --decorate HEAD.."$ref" > "$out/upstream-commits.txt"
+
+          {
+            echo "# Upstream sync conflict scan"
+            echo
+            echo "- fork: \`$fork\`"
+            echo "- upstream: \`$up\`"
+            echo "- merge-base: \`$base\`"
+            echo "- merge exit code: \`$merge_code\`"
+            echo "- conflicts: **$count**"
+            echo
+            echo "## Conflict files"
+            if [ "$count" -eq 0 ]; then
+              echo "(none)"
+            else
+              while IFS= read -r file; do
+                printf -- '- \`%s\`\n' "$file"
+              done < "$out/conflicts.txt"
+            fi
+            echo
+            echo "## Upstream commits"
+            cat "$out/upstream-commits.txt"
+          } > "$out/report.md"
+
+          cat "$out/report.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "conflict_count=$count" >> "$GITHUB_OUTPUT"
+          echo "merge_exit=$merge_code" >> "$GITHUB_OUTPUT"
+
+          if [ "$merge_code" -ne 0 ] && [ "$count" -eq 0 ]; then
+            echo "merge failed without conflict files"
+            cat "$out/merge.log"
+            exit 1
+          fi
+
+          git merge --abort || true
+
+      - name: Upload conflict report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upstream-conflict-report
+          path: ${{ runner.temp }}/upstream-scan
+          if-no-files-found: error
