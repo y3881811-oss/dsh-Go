@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -18,9 +19,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          # GITHUB_TOKEN cannot push workflow files; a PAT with the workflow
-          # scope is required when upstream adds/updates .github/workflows/*.yml.
-          token: ${{ secrets.SYNC_PAT }}
 
       - name: 配置 git
         run: |
@@ -29,7 +27,8 @@ jobs:
 
       - name: 检查上游更新并开 PR
         env:
-          GH_TOKEN: ${{ secrets.SYNC_PAT }}
+          GH_TOKEN: ${{ github.token }}
+          SYNC_PAT: ${{ secrets.SYNC_PAT }}
         run: |
           set -e
 
@@ -93,6 +92,23 @@ jobs:
           grep -q -- "-Xmx6g" app/android/gradle.properties || { echo "::error::sync would drop fork heap: gradle.properties missing -Xmx6g"; exit 1; }
           echo "fork fixes intact after merge"
 
+          # GITHUB_TOKEN cannot push or open workflow-file changes. Use the
+          # workflow-scoped PAT only when the merge actually changes YAML
+          # under .github/workflows; code-only syncs use GITHUB_TOKEN.
+          workflow_changes=$(git diff --name-only "$BASE_SHA" HEAD -- .github/workflows | grep -E '\.ya?ml$' || true)
+          NEEDS_PAT=false
+          if [ -n "$workflow_changes" ]; then
+            NEEDS_PAT=true
+            echo "workflow YAML changed; using SYNC_PAT:"
+            printf '%s\n' "$workflow_changes"
+            if [ -z "$SYNC_PAT" ]; then
+              echo "::error::sync changes .github/workflows/*.yml but SYNC_PAT is not configured"
+              exit 1
+            fi
+          else
+            echo "no workflow YAML changes; using GITHUB_TOKEN"
+          fi
+
           # Keep GitHub Actions cache well under the 10 GB free-tier quota.
           # Old keys from lockfile churn are never hit again; drop oldest first.
           python3 - <<'PY'
@@ -121,6 +137,12 @@ jobs:
                   print("pruned old cache %s (%.1f MB)" % (c["key"][:50], c.get("size_in_bytes", 0) / 1048576))
           print("actions cache after prune: %.2f GB" % (total / GB))
           PY
+
+          if [ "$NEEDS_PAT" = true ]; then
+            export GH_TOKEN="$SYNC_PAT"
+            git config --unset-all http.https://github.com/.extraheader || true
+            git remote set-url origin "https://x-access-token:${SYNC_PAT}@github.com/${GITHUB_REPOSITORY}.git"
+          fi
 
           git push -u origin "$BRANCH"
 
